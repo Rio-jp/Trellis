@@ -1,4 +1,5 @@
 import type { EditResult, LineEdit } from "./lineEdits";
+import { localized, t } from "../i18n";
 import { escapeRegExp, formatNameDecl, quoteName, renameInLine, uniqueName, unquote, type NameDecl } from "./names";
 import { updateNote } from "./notes";
 import { boxOf, type Fragment, type Message, type Participant, type SeqBox, type SequenceModel } from "./sequenceModel";
@@ -6,12 +7,12 @@ import { boxOf, type Fragment, type Message, type Participant, type SeqBox, type
 export type MessageStyle = "sync" | "async" | "reply" | "lost" | "bidirectional" | "dotted-async";
 
 export const MESSAGE_STYLES: Array<{ style: MessageStyle; arrow: string; label: string }> = [
-  { style: "sync", arrow: "->", label: "同期メッセージ  ->" },
-  { style: "async", arrow: "->>", label: "非同期メッセージ  ->>" },
-  { style: "reply", arrow: "-->", label: "応答  -->" },
-  { style: "dotted-async", arrow: "-->>", label: "非同期応答  -->>" },
-  { style: "lost", arrow: "->x", label: "消失  ->x" },
-  { style: "bidirectional", arrow: "<->", label: "双方向  <->" },
+  { style: "sync", arrow: "->", get label() { return t("messageStyle.sync"); } },
+  { style: "async", arrow: "->>", get label() { return t("messageStyle.async"); } },
+  { style: "reply", arrow: "-->", get label() { return t("messageStyle.reply"); } },
+  { style: "dotted-async", arrow: "-->>", get label() { return t("messageStyle.dotted-async"); } },
+  { style: "lost", arrow: "->x", get label() { return t("messageStyle.lost"); } },
+  { style: "bidirectional", arrow: "<->", get label() { return t("messageStyle.bidirectional"); } },
 ];
 
 function sideName(id: string): string {
@@ -142,7 +143,7 @@ export function moveParticipant(model: SequenceModel, p: Participant, dir: -1 | 
 
 export function addMessage(model: SequenceModel, from: string, to: string, arrow = "->", afterLine?: number): EditResult {
   const before = afterLine !== undefined ? afterLine + 1 : model.insertLine;
-  const label = from === to ? "処理" : "メッセージ";
+  const label = from === to ? t("src.selfMessage") : t("src.message");
   return {
     edits: [{ kind: "insert", before, lines: [formatMessage({ from, to, arrow, label, activation: "", indent: "" })] }],
     select: { type: "message", line: before },
@@ -174,15 +175,15 @@ export function moveMessage(model: SequenceModel, lines: string[], m: Message, d
 
 export type FragmentKind = "alt" | "opt" | "loop" | "par" | "break" | "critical" | "group";
 
-export const FRAGMENT_LABELS: Record<FragmentKind, string> = {
-  alt: "alt (条件分岐)",
-  opt: "opt (オプション)",
-  loop: "loop (繰り返し)",
-  par: "par (並列)",
-  break: "break (中断)",
-  critical: "critical (クリティカル)",
-  group: "group (グループ)",
-};
+export const FRAGMENT_LABELS: Readonly<Record<FragmentKind, string>> = localized({
+  alt: "fragment.alt",
+  opt: "fragment.opt",
+  loop: "fragment.loop",
+  par: "fragment.par",
+  break: "fragment.break",
+  critical: "fragment.critical",
+  group: "fragment.group",
+});
 
 /** Wraps the given message lines (inclusive range) with a combined fragment. */
 export function wrapInFragment(lines: string[], from: number, to: number, kind: FragmentKind, label: string): EditResult {
@@ -191,7 +192,7 @@ export function wrapInFragment(lines: string[], from: number, to: number, kind: 
     { kind: "insert", before: from, lines: [`${indent}${kind} ${label}`.trimEnd()] },
   ];
   for (let i = from; i <= to; i++) edits.push({ kind: "replace", line: i, text: "  " + lines[i] });
-  const tail = kind === "alt" ? [`${indent}else それ以外`, `${indent}end`] : [`${indent}end`];
+  const tail = kind === "alt" ? [`${indent}else ${t("src.else")}`, `${indent}end`] : [`${indent}end`];
   edits.push({ kind: "insert", before: to + 1, lines: tail });
   return { edits, select: { type: "message", line: from + 1 } };
 }
@@ -360,7 +361,7 @@ export function addMessageAt(model: SequenceModel, from: string, to: string, arr
   const before = slotInsertLine(model, others, slot, lines);
   const neighbour = slot.before ? others[slot.index] : others[slot.index - 1];
   const indent = neighbour ? /^\s*/.exec(lines[neighbour.line] ?? "")?.[0] ?? "" : "";
-  const label = from === to ? "処理" : "メッセージ";
+  const label = from === to ? t("src.selfMessage") : t("src.message");
   return {
     edits: [{ kind: "insert", before, lines: [formatMessage({ from, to, arrow, label, activation: "", indent })] }],
     select: { type: "message", line: before },
@@ -418,15 +419,16 @@ export function wrapMessages(model: SequenceModel, lines: string[], messageLines
   return wrapInFragment(lines, from, to, kind, label);
 }
 
-export const FRAGMENT_DEFAULT_LABEL: Record<FragmentKind, string> = {
-  alt: "条件",
-  opt: "条件",
-  loop: "繰り返し",
+/** Default label written after the fragment keyword (in the UI language). */
+export const FRAGMENT_DEFAULT_LABEL: Readonly<Record<FragmentKind, string>> = localized({
+  alt: "src.condition",
+  opt: "src.condition",
+  loop: "src.loopCondition",
   par: "",
-  break: "条件",
+  break: "src.condition",
   critical: "",
-  group: "グループ",
-};
+  group: "src.group",
+});
 
 /**
  * Removes a fragment's frame (`loop`/`alt`/... , its `else` lines and `end`)
@@ -456,7 +458,7 @@ export function updateFragment(f: Fragment, patch: { keyword?: string; label?: s
 }
 
 /** Adds an `else` branch at the end of an alt/par fragment. */
-export function addElse(f: Fragment, label = "それ以外"): EditResult {
+export function addElse(f: Fragment, label = t("src.else")): EditResult {
   return { edits: [{ kind: "insert", before: f.endLine, lines: [`${f.indent}else ${label}`.trimEnd()] }], select: { type: "fragment", line: f.line } };
 }
 

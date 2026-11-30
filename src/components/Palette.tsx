@@ -13,6 +13,7 @@ import { snippetsFor } from "../lib/plantuml/snippets";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { useApp, type Tool } from "../store";
 import { RelationGlyph, ShapeGlyph } from "./glyphs";
+import { t, useLang, useT, type MessageKey } from "../lib/i18n";
 
 interface Item {
   key: string;
@@ -27,12 +28,12 @@ interface Item {
 
 const CLASS_RELATIONS: RelationType[] = ["association", "directed", "inheritance", "realization", "dependency", "aggregation", "composition"];
 const OBJECT_RELATIONS: RelationType[] = ["association", "directed", "aggregation", "composition", "dependency"];
-const FRAGMENTS: Array<{ kind: FragmentKind; label: string }> = [
-  { kind: "alt", label: "条件分岐 alt" },
-  { kind: "opt", label: "オプション opt" },
-  { kind: "loop", label: "繰り返し loop" },
-  { kind: "par", label: "並列 par" },
-  { kind: "group", label: "グループ" },
+const FRAGMENTS: Array<{ kind: FragmentKind; label: MessageKey }> = [
+  { kind: "alt", label: "palette.fragment.alt" },
+  { kind: "opt", label: "palette.fragment.opt" },
+  { kind: "loop", label: "palette.fragment.loop" },
+  { kind: "par", label: "palette.fragment.par" },
+  { kind: "group", label: "palette.fragment.group" },
 ];
 
 const text = (s: string) => <span className="arrow-text">{s}</span>;
@@ -52,10 +53,10 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
   const items: Item[] = [];
   const note = (): Item => ({
     key: "note",
-    label: "ノート",
-    section: "共通",
+    label: t("palette.note"),
+    section: t("palette.section.common"),
     glyph: <StickyNote size={17} />,
-    keywords: "note メモ 注釈 コメント",
+    keywords: t("palette.noteKeywords"),
     run: () => addNoteFor(info, type, useApp.getState().selection),
   });
 
@@ -64,13 +65,13 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
     const kinds = type === "class" ? CLASS_KINDS.slice(0, 6) : OBJECT_KINDS;
     for (const k of kinds) {
       const base = type === "class" ? (k.kind === "interface" ? "Interface" : k.kind === "enum" ? "Enum" : "Class") : "obj";
-      items.push({ key: `add-${k.kind}`, label: k.label, section: "要素", glyph: <ShapeGlyph kind={k.kind} />, keywords: k.keyword, run: () => commitAndFocus(addEntity(model, k.keyword, base)) });
+      items.push({ key: `add-${k.kind}`, label: k.label, section: t("palette.section.elements"), glyph: <ShapeGlyph kind={k.kind} />, keywords: k.keyword, run: () => commitAndFocus(addEntity(model, k.keyword, base)) });
     }
     for (const r of type === "class" ? CLASS_RELATIONS : OBJECT_RELATIONS) {
-      items.push({ key: `rel-${r}`, label: RELATION_LABELS[r], section: "関係 (ドラッグで接続)", glyph: <RelationGlyph type={r} />, keywords: r, tool: { kind: "relation", relation: r } });
+      items.push({ key: `rel-${r}`, label: RELATION_LABELS[r], section: t("palette.section.relations"), glyph: <RelationGlyph type={r} />, keywords: r, tool: { kind: "relation", relation: r } });
     }
     items.push(note());
-    items.push({ key: "package", label: "パッケージ", section: "共通", glyph: text("▭"), keywords: "package namespace グループ", run: () => {
+    items.push({ key: "package", label: t("palette.package"), section: t("palette.section.common"), glyph: text("▭"), keywords: t("palette.packageKeywords"), run: () => {
         // Wraps the selected classes; otherwise a new package with one class (an empty one is not drawn).
         const app = useApp.getState();
         const sels = (app.multi.length ? app.multi : app.selection ? [app.selection] : []).filter((x) => x.type === "entity" || x.type === "package");
@@ -80,14 +81,14 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
     const model = modelFor(info, type) as SequenceModel;
     const afterLine = sel?.type === "message" ? sel.line : undefined;
     for (const k of PARTICIPANT_KINDS) {
-      items.push({ key: `p-${k}`, label: PARTICIPANT_LABELS[k], section: "参加者", glyph: <ShapeGlyph kind={k} />, keywords: k, run: () => commitAndFocus(addParticipant(model, k, PARTICIPANT_LABELS[k])) });
+      items.push({ key: `p-${k}`, label: PARTICIPANT_LABELS[k], section: t("palette.section.participants"), glyph: <ShapeGlyph kind={k} />, keywords: k, run: () => commitAndFocus(addParticipant(model, k, PARTICIPANT_LABELS[k])) });
     }
     items.push({
       key: "box",
-      label: "グループ",
-      section: "参加者",
+      label: t("palette.group"),
+      section: t("palette.section.participants"),
       glyph: text("▭"),
-      keywords: "box グループ パッケージ 層 package",
+      keywords: t("palette.boxKeywords"),
       run: () => {
         // Wraps the selected participants; otherwise a new group with one participant.
         const app = useApp.getState();
@@ -96,14 +97,14 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
       },
     });
     for (const m of MESSAGE_STYLES) {
-      items.push({ key: `m-${m.style}`, label: m.label.split(/\s+/)[0], section: "メッセージ (ドラッグで接続)", glyph: text(m.arrow), keywords: m.arrow, tool: { kind: "message", arrow: m.arrow } });
+      items.push({ key: `m-${m.style}`, label: m.label.replace(/\s+\S+$/, ""), section: t("palette.section.messages"), glyph: text(m.arrow), keywords: m.arrow, tool: { kind: "message", arrow: m.arrow } });
     }
     const [a, b] = [model.participants[0]?.id ?? "A", model.participants[1]?.id ?? model.participants[0]?.id ?? "B"];
     for (const f of FRAGMENTS) {
       items.push({
         key: `f-${f.kind}`,
-        label: f.label,
-        section: "複合フラグメント",
+        label: t(f.label),
+        section: t("palette.section.fragments"),
         glyph: text(f.kind),
         keywords: f.kind,
         run: () => {
@@ -114,23 +115,23 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
             insertLines(
               info,
               f.kind === "alt" || f.kind === "par"
-                ? [`${f.kind} 条件`, `  ${a} -> ${b} : 処理1`, "else それ以外", `  ${a} -> ${b} : 処理2`, "end"]
-                : [`${f.kind} ${f.kind === "loop" ? "繰り返し" : "条件"}`, `  ${a} -> ${b} : 処理`, "end"],
+                ? [`${f.kind} ${t("src.condition")}`, `  ${a} -> ${b} : ${t("src.fragmentStep1")}`, `else ${t("src.else")}`, `  ${a} -> ${b} : ${t("src.fragmentStep2")}`, "end"]
+                : [`${f.kind} ${f.kind === "loop" ? t("src.loopCondition") : t("src.condition")}`, `  ${a} -> ${b} : ${t("src.fragmentStep")}`, "end"],
             );
         },
       });
     }
     items.push(note());
-    items.push({ key: "divider", label: "区切り線", section: "共通", glyph: text("=="), keywords: "divider ==", run: () => commit(insertStatement(model, ["== 区切り =="], afterLine)) });
-    items.push({ key: "delay", label: "遅延", section: "共通", glyph: text("…"), keywords: "delay ...", run: () => commit(insertStatement(model, ["... しばらくして ..."], afterLine)) });
-    items.push({ key: "space", label: "余白", section: "共通", glyph: text("|||"), keywords: "space", run: () => commit(insertStatement(model, ["|||"], afterLine)) });
-    items.push({ key: "ref", label: "参照 ref", section: "共通", glyph: text("ref"), keywords: "ref 参照", run: () => commit(insertStatement(model, [`ref over ${a}, ${b} : 別の図を参照`], afterLine)) });
+    items.push({ key: "divider", label: t("palette.divider"), section: t("palette.section.common"), glyph: text("=="), keywords: "divider ==", run: () => commit(insertStatement(model, [`== ${t("src.divider")} ==`], afterLine)) });
+    items.push({ key: "delay", label: t("palette.delay"), section: t("palette.section.common"), glyph: text("…"), keywords: "delay ...", run: () => commit(insertStatement(model, [`... ${t("src.delay")} ...`], afterLine)) });
+    items.push({ key: "space", label: t("palette.space"), section: t("palette.section.common"), glyph: text("|||"), keywords: "space", run: () => commit(insertStatement(model, ["|||"], afterLine)) });
+    items.push({ key: "ref", label: t("palette.ref"), section: t("palette.section.common"), glyph: text("ref"), keywords: t("palette.refKeywords"), run: () => commit(insertStatement(model, [`ref over ${a}, ${b} : ${t("src.refOther")}`], afterLine)) });
   } else {
     for (const s of snippetsFor(type)) {
       items.push({
         key: `s-${s.label}`,
         label: s.label,
-        section: s.label === "ノート" || s.label === "タイトル" || s.label === "コメント" || s.label === "凡例" ? "共通" : "要素",
+        section: s.common ? t("palette.section.common") : t("palette.section.elements"),
         glyph: text("+"),
         keywords: s.text,
         run: () => insertLines(info, s.text.replace("$0", "").split("\n")),
@@ -138,12 +139,14 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
     }
     return items;
   }
-  items.push({ key: "legend", label: "凡例", section: "共通", glyph: text("☰"), keywords: "legend", run: () => insertLines(info, ["legend right", "  凡例", "endlegend"]) });
-  items.push({ key: "comment", label: "コメント", section: "共通", glyph: text("'"), keywords: "comment", run: () => insertLines(info, ["' コメント"]) });
+  items.push({ key: "legend", label: t("palette.legend"), section: t("palette.section.common"), glyph: text("☰"), keywords: "legend", run: () => insertLines(info, ["legend right", `  ${t("src.legend")}`, "endlegend"]) });
+  items.push({ key: "comment", label: t("palette.comment"), section: t("palette.section.common"), glyph: text("'"), keywords: "comment", run: () => insertLines(info, [`' ${t("src.comment")}`]) });
   return items;
 }
 
 export function Palette({ info }: { info: DiagramInfo }) {
+  const t = useT();
+  const lang = useLang();
   const chosen = useApp((s) => s.paletteType);
   const setPaletteType = useApp((s) => s.setPaletteType);
   const tool = useApp((s) => s.tool);
@@ -153,7 +156,7 @@ export function Palette({ info }: { info: DiagramInfo }) {
   const type = paletteTypeFor(info, chosen);
 
   // Rebuilt when the document or selection changes (actions read the latest model).
-  const items = useMemo(() => buildItems(info, type), [info, type, selection]);
+  const items = useMemo(() => buildItems(info, type), [info, type, selection, lang]);
   const q = query.trim().toLowerCase();
   const visible = q ? items.filter((it) => `${it.label} ${it.keywords ?? ""} ${it.section}`.toLowerCase().includes(q)) : items;
   const sections = [...new Set(visible.map((i) => i.section))];
@@ -162,10 +165,10 @@ export function Palette({ info }: { info: DiagramInfo }) {
     <aside className="palette">
       <div className="palette-head">
         {info.block.kind === "uml" ? (
-          <select className="input palette-type" value={type} onChange={(e) => setPaletteType(e.target.value as DiagramType)} title="パレットに表示する図の種類">
-            {UML_PALETTE_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {DIAGRAM_LABELS[t]}
+          <select className="input palette-type" value={type} onChange={(e) => setPaletteType(e.target.value as DiagramType)} title={t("palette.typeTitle")}>
+            {UML_PALETTE_TYPES.map((x) => (
+              <option key={x} value={x}>
+                {DIAGRAM_LABELS[x]}
               </option>
             ))}
           </select>
@@ -174,9 +177,9 @@ export function Palette({ info }: { info: DiagramInfo }) {
         )}
         <div className="palette-search">
           <Search size={13} />
-          <input value={query} placeholder="部品を検索" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
+          <input value={query} placeholder={t("palette.search")} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
           {query && (
-            <button className="mini-btn" onClick={() => setQuery("")} title="クリア">
+            <button className="mini-btn" onClick={() => setQuery("")} title={t("palette.clear")}>
               <X size={12} />
             </button>
           )}
@@ -185,11 +188,11 @@ export function Palette({ info }: { info: DiagramInfo }) {
 
       <div className="palette-section">
         <div className="palette-grid">
-          <button type="button" className={`palette-item ${tool.kind === "select" ? "active" : ""}`} onClick={() => setTool({ kind: "select" })} title="選択 (Esc)">
+          <button type="button" className={`palette-item ${tool.kind === "select" ? "active" : ""}`} onClick={() => setTool({ kind: "select" })} title={t("palette.selectTitle")}>
             <span className="palette-glyph">
               <MousePointer2 size={16} />
             </span>
-            <span className="palette-label">選択</span>
+            <span className="palette-label">{t("palette.select")}</span>
           </button>
         </div>
       </div>
@@ -207,7 +210,7 @@ export function Palette({ info }: { info: DiagramInfo }) {
                     key={it.key}
                     type="button"
                     className={`palette-item ${active ? "active" : ""}`}
-                    title={it.tool ? `${it.label}: 要素から要素へドラッグして接続` : `${it.label}を追加`}
+                    title={it.tool ? t("palette.connectTitle", { label: it.label }) : t("palette.addTitle", { label: it.label })}
                     onClick={() => {
                       if (it.tool) setTool(active ? { kind: "select" } : it.tool);
                       else it.run?.();
@@ -221,9 +224,9 @@ export function Palette({ info }: { info: DiagramInfo }) {
           </div>
         </div>
       ))}
-      {visible.length === 0 && <div className="palette-empty">「{query}」に一致する部品はありません</div>}
+      {visible.length === 0 && <div className="palette-empty">{t("palette.noMatch", { query })}</div>}
       {(selection?.type === "entity" || selection?.type === "participant") && (
-        <div className="palette-tip">ノートは選択中の「{selection.id}」に付きます</div>
+        <div className="palette-tip">{t("palette.noteTip", { id: selection.id })}</div>
       )}
     </aside>
   );

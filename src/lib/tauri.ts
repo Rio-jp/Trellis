@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -20,7 +21,7 @@ export interface EngineStatus {
 }
 
 function requireTauri() {
-  if (!isTauri) throw new Error("Trellis デスクトップアプリ (Tauri) 上で実行してください。ブラウザ単体では描画エンジンを利用できません。");
+  if (!isTauri) throw new Error(t("engine.requireDesktop"));
 }
 
 export async function renderPlantUml(source: string, layout: LayoutEngine): Promise<RenderResult> {

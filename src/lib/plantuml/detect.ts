@@ -1,4 +1,5 @@
 import type { Block } from "./blocks";
+import { localized } from "../i18n";
 
 export type DiagramType =
   | "sequence"
@@ -24,30 +25,30 @@ export type DiagramType =
   | "math"
   | "other";
 
-export const DIAGRAM_LABELS: Record<DiagramType, string> = {
-  sequence: "シーケンス図",
-  class: "クラス図",
-  object: "オブジェクト図",
-  usecase: "ユースケース図",
-  activity: "アクティビティ図",
-  component: "コンポーネント図",
-  deployment: "配置図",
-  state: "状態遷移図",
-  timing: "タイミング図",
-  er: "ER図",
-  mindmap: "マインドマップ",
-  wbs: "WBS",
-  gantt: "ガントチャート",
-  json: "JSON",
-  yaml: "YAML",
-  salt: "ワイヤーフレーム",
-  nwdiag: "ネットワーク図",
-  chronology: "年表",
-  ebnf: "EBNF",
-  regex: "正規表現",
-  math: "数式",
-  other: "PlantUML",
-};
+export const DIAGRAM_LABELS: Readonly<Record<DiagramType, string>> = localized({
+  sequence: "diagram.sequence",
+  class: "diagram.class",
+  object: "diagram.object",
+  usecase: "diagram.usecase",
+  activity: "diagram.activity",
+  component: "diagram.component",
+  deployment: "diagram.deployment",
+  state: "diagram.state",
+  timing: "diagram.timing",
+  er: "diagram.er",
+  mindmap: "diagram.mindmap",
+  wbs: "diagram.wbs",
+  gantt: "diagram.gantt",
+  json: "diagram.json",
+  yaml: "diagram.yaml",
+  salt: "diagram.salt",
+  nwdiag: "diagram.nwdiag",
+  chronology: "diagram.chronology",
+  ebnf: "diagram.ebnf",
+  regex: "diagram.regex",
+  math: "diagram.math",
+  other: "diagram.other",
+});
 
 /** Diagram types that support direct (visual) editing of their structure. */
 export const VISUAL_TYPES: DiagramType[] = ["class", "object", "sequence"];

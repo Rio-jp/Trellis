@@ -1,4 +1,5 @@
 import { blockHeaderEnd, blockInsertLine, type Block } from "./blocks";
+import { localized } from "../i18n";
 import { parseNameDecl, type NameDecl } from "./names";
 import { parseNotes, type Note } from "./notes";
 
@@ -13,16 +14,16 @@ export const PARTICIPANT_KINDS = [
   "queue",
 ] as const;
 
-export const PARTICIPANT_LABELS: Record<string, string> = {
-  participant: "参加者",
-  actor: "アクター",
-  boundary: "境界",
-  control: "制御",
-  entity: "エンティティ",
-  database: "データベース",
-  collections: "コレクション",
-  queue: "キュー",
-};
+export const PARTICIPANT_LABELS: Readonly<Record<string, string>> = localized({
+  participant: "participantKind.participant",
+  actor: "participantKind.actor",
+  boundary: "participantKind.boundary",
+  control: "participantKind.control",
+  entity: "participantKind.entity",
+  database: "participantKind.database",
+  collections: "participantKind.collections",
+  queue: "participantKind.queue",
+});
 
 export interface Participant {
   id: string;

@@ -7,7 +7,9 @@ import puppeteer from "puppeteer-core";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const URL = process.env.TRELLIS_URL ?? "http://localhost:1420/?mode=visual";
+// The checks select UI by its Japanese text, so the UI language is forced to Japanese.
+const forceJa = (u) => (/[?&]lang=/.test(u) ? u : `${u}${u.includes("?") ? "&" : "?"}lang=ja`);
+const URL = forceJa(process.env.TRELLIS_URL ?? "http://localhost:1420/?mode=visual");
 const EDGE = [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "C:/Program Files/Microsoft/Edge/Application/msedge.exe",

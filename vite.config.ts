@@ -23,5 +23,6 @@ export default defineConfig({
   test: {
     environment: "node",
     exclude: ["**/node_modules/**", "e2e/**"],
+    setupFiles: ["src/test-setup.ts"],
   },
 });

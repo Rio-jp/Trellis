@@ -9,17 +9,18 @@
 import { deleteEntity, formatRelation } from "./classEdits";
 import type { ClassModel, Entity, Package } from "./classModel";
 import type { EditResult, LineEdit, Selection } from "./lineEdits";
+import { t } from "../i18n";
 import { formatNameDecl, indentOf, quoteName, uniqueName, unquote, type NameDecl } from "./names";
 
 export const PACKAGE_KINDS: Array<{ keyword: string; label: string }> = [
-  { keyword: "package", label: "パッケージ" },
-  { keyword: "namespace", label: "名前空間" },
-  { keyword: "folder", label: "フォルダ" },
-  { keyword: "frame", label: "フレーム" },
-  { keyword: "node", label: "ノード" },
-  { keyword: "rectangle", label: "四角形" },
-  { keyword: "cloud", label: "クラウド" },
-  { keyword: "database", label: "データベース" },
+  { keyword: "package", get label() { return t("packageKind.package"); } },
+  { keyword: "namespace", get label() { return t("packageKind.namespace"); } },
+  { keyword: "folder", get label() { return t("packageKind.folder"); } },
+  { keyword: "frame", get label() { return t("packageKind.frame"); } },
+  { keyword: "node", get label() { return t("packageKind.node"); } },
+  { keyword: "rectangle", get label() { return t("packageKind.rectangle"); } },
+  { keyword: "cloud", get label() { return t("packageKind.cloud"); } },
+  { keyword: "database", get label() { return t("packageKind.database"); } },
 ];
 
 const INDENT = "  ";
@@ -172,7 +173,7 @@ export function wrapInPackage(model: ClassModel, lines: string[], sels: Selectio
   const parent = packageOf(model, at);
   if (parent) at = outermost(model, parent).line;
 
-  const name = uniqueName("パッケージ", [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)]);
+  const name = uniqueName(t("src.package"), [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)]);
   const body: string[] = [];
   const edits: LineEdit[] = [];
   for (const b of blocks) {
@@ -190,7 +191,7 @@ export function wrapInPackage(model: ClassModel, lines: string[], sels: Selectio
 /** New package holding one new class (PlantUML does not draw an empty package). */
 export function addPackage(model: ClassModel): EditResult {
   const taken = [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)];
-  const name = uniqueName("パッケージ", taken);
+  const name = uniqueName(t("src.package"), taken);
   const inner = model.type === "object" ? [`${INDENT}object ${quoteName(uniqueName("obj", taken))}`] : [`${INDENT}class ${quoteName(uniqueName("Class", taken))} {`, `${INDENT}}`];
   return {
     edits: [{ kind: "insert", before: model.insertLine, lines: [`package ${quoteName(name)} {`, ...inner, "}"] }],

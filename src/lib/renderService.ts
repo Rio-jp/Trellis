@@ -8,6 +8,7 @@
  * becomes free. The preview therefore never lags more than one render behind
  * the text and never piles up stale work.
  */
+import { t, type MessageKey } from "./i18n";
 import { useEffect } from "react";
 import { useApp } from "../store";
 import { markErrorLine } from "./editorBridge";
@@ -82,6 +83,17 @@ function apply(job: Job, res: RenderResult, totalMs: number) {
   markErrorLine(errorLine);
 }
 
+/** Errors the engine reports with a fixed text (src-tauri/src/plantuml.rs), shown translated. */
+const ENGINE_ERRORS: Record<string, MessageKey> = {
+  "Java was not found.": "engine.javaNotFound",
+  "The PlantUML engine (plantuml.jar) was not found.": "engine.jarNotFound",
+};
+
+export function engineErrorMessage(message: string): string {
+  const key = ENGINE_ERRORS[message.trim()];
+  return key ? t(key) : message;
+}
+
 async function run(job: Job) {
   inFlight = true;
   useApp.getState().setRender({ pending: true });
@@ -93,7 +105,7 @@ async function run(job: Job) {
   } catch (e) {
     if (!queued) {
       useApp.getState().setRender({
-        engineError: e instanceof Error ? e.message : String(e),
+        engineError: engineErrorMessage(e instanceof Error ? e.message : String(e)),
         pending: false,
         renderedText: job.key,
       });

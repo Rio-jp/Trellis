@@ -4,6 +4,7 @@
  *  - moving a message previews it as a provisional arrow between its participants,
  *  - the ends of a message carry ● handles that re-attach it to another participant.
  */
+import { t } from "../lib/i18n";
 import { commit } from "../lib/actions";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import { addMessageAt, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
@@ -160,8 +161,8 @@ export function sequenceHandles(model: SequenceModel): HandleSpec {
       const g = arrowGeom(ctx, m);
       if (!g) return [];
       return [
-        { id: "from", x: g.fromX, y: g.y1, title: "ドラッグして送信元を変更" },
-        { id: "to", x: g.toX, y: g.y2, title: "ドラッグして送信先を変更" },
+        { id: "from", x: g.fromX, y: g.y1, title: t("handle.messageFrom") },
+        { id: "to", x: g.toX, y: g.y2, title: t("handle.messageTo") },
       ];
     },
     preview: (s, handle, p, ctx) => {

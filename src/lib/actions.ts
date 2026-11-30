@@ -11,7 +11,8 @@ import { addNote } from "./plantuml/notes";
 import { slotInsertLine, type MessageSlot } from "./plantuml/sequenceEdits";
 import { parseSequenceModel } from "./plantuml/sequenceModel";
 import type { VisualModel } from "./plantuml/svgMap";
-import { TEMPLATES } from "./plantuml/templates";
+import { getTemplates } from "./plantuml/templates";
+import { getLang, type Lang, type MessageKey } from "./i18n";
 import type { DiagramInfo } from "./useDiagram";
 import { selKey, useApp } from "../store";
 
@@ -56,41 +57,57 @@ export function isEmptyDiagram(info: DiagramInfo): boolean {
   return true;
 }
 
-const STARTERS: Partial<Record<DiagramType, string[]>> = {
-  class: ["class クラス1 {", "  +属性 : 型", "  +操作() : void", "}"],
-  object: ["object オブジェクト1 {", "  属性 = 値", "}"],
-  sequence: ["actor ユーザー", "participant システム", "ユーザー -> システム : リクエスト", "システム --> ユーザー : レスポンス"],
-  usecase: ["left to right direction", "actor 利用者", 'usecase "ユースケース" as UC1', "利用者 --> UC1"],
-  activity: ["start", ":処理;", "stop"],
-  state: ["[*] --> 状態1", "状態1 --> [*]"],
-  component: ["[コンポーネントA] --> [コンポーネントB]"],
-  deployment: ['node "サーバ" as server', 'database "DB" as db', "server --> db"],
-  er: ["entity テーブル {", "  * id : number <<PK>>", "  --", "  名前 : text", "}"],
-  timing: ['robust "状態" as S', "@0", "S is 待機", "@10", "S is 処理中"],
+/** Starting content per diagram type, in the UI language. */
+const STARTERS: Record<Lang, Partial<Record<DiagramType, string[]>>> = {
+  ja: {
+    class: ["class クラス1 {", "  +属性 : 型", "  +操作() : void", "}"],
+    object: ["object オブジェクト1 {", "  属性 = 値", "}"],
+    sequence: ["actor ユーザー", "participant システム", "ユーザー -> システム : リクエスト", "システム --> ユーザー : レスポンス"],
+    usecase: ["left to right direction", "actor 利用者", 'usecase "ユースケース" as UC1', "利用者 --> UC1"],
+    activity: ["start", ":処理;", "stop"],
+    state: ["[*] --> 状態1", "状態1 --> [*]"],
+    component: ["[コンポーネントA] --> [コンポーネントB]"],
+    deployment: ['node "サーバ" as server', 'database "DB" as db', "server --> db"],
+    er: ["entity テーブル {", "  * id : number <<PK>>", "  --", "  名前 : text", "}"],
+    timing: ['robust "状態" as S', "@0", "S is 待機", "@10", "S is 処理中"],
+  },
+  en: {
+    class: ["class Class1 {", "  +attribute : Type", "  +operation() : void", "}"],
+    object: ["object object1 {", "  field = value", "}"],
+    sequence: ["actor User", "participant System", "User -> System : Request", "System --> User : Response"],
+    usecase: ["left to right direction", "actor User", 'usecase "Use case" as UC1', "User --> UC1"],
+    activity: ["start", ":Do something;", "stop"],
+    state: ["[*] --> State1", "State1 --> [*]"],
+    component: ["[Component A] --> [Component B]"],
+    deployment: ['node "Server" as server', 'database "DB" as db', "server --> db"],
+    er: ["entity Table {", "  * id : number <<PK>>", "  --", "  name : text", "}"],
+    timing: ['robust "State" as S', "@0", "S is Idle", "@10", "S is Busy"],
+  },
 };
 
-export const START_CHOICES: Array<{ type: DiagramType; label: string; hint: string }> = [
-  { type: "class", label: "クラス図", hint: "クラスと関係" },
-  { type: "sequence", label: "シーケンス図", hint: "やりとりの順序" },
-  { type: "object", label: "オブジェクト図", hint: "インスタンスと値" },
-  { type: "usecase", label: "ユースケース図", hint: "利用者と機能" },
-  { type: "activity", label: "アクティビティ図", hint: "処理の流れ" },
-  { type: "state", label: "状態遷移図", hint: "状態とイベント" },
-  { type: "component", label: "コンポーネント図", hint: "部品と依存" },
-  { type: "er", label: "ER図", hint: "テーブル設計" },
-  { type: "mindmap", label: "マインドマップ", hint: "アイデア整理" },
-  { type: "gantt", label: "ガントチャート", hint: "スケジュール" },
+/** `label` / `hint` are message keys. */
+export const START_CHOICES: Array<{ type: DiagramType; label: MessageKey; hint: MessageKey }> = [
+  { type: "class", label: "diagram.class", hint: "start.hint.class" },
+  { type: "sequence", label: "diagram.sequence", hint: "start.hint.sequence" },
+  { type: "object", label: "diagram.object", hint: "start.hint.object" },
+  { type: "usecase", label: "diagram.usecase", hint: "start.hint.usecase" },
+  { type: "activity", label: "diagram.activity", hint: "start.hint.activity" },
+  { type: "state", label: "diagram.state", hint: "start.hint.state" },
+  { type: "component", label: "diagram.component", hint: "start.hint.component" },
+  { type: "er", label: "diagram.er", hint: "start.hint.er" },
+  { type: "mindmap", label: "diagram.mindmap", hint: "start.hint.mindmap" },
+  { type: "gantt", label: "diagram.gantt", hint: "start.hint.gantt" },
 ];
 
 /** Fills an empty diagram with a small starting point of the chosen type. */
 export function startDiagram(info: DiagramInfo, type: DiagramType) {
   const app = useApp.getState();
-  const starter = STARTERS[type];
+  const starter = STARTERS[getLang()][type];
   if (starter && (info.block.kind === "uml" || info.block.bare)) {
     commit({ edits: [{ kind: "insert", before: blockInsertLine(info.block, info.lines), lines: starter }] });
   } else {
     // Other families need their own @startxxx block: replace the empty block with the sample.
-    const t = TEMPLATES.find((x) => x.type === type);
+    const t = getTemplates().find((x) => x.type === type);
     if (!t) return;
     commit({
       edits: [

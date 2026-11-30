@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useT } from "../lib/i18n";
 
 export function IconButton(props: {
   title: string;
@@ -178,6 +179,7 @@ function toHex(color: string): string {
 }
 
 export function ColorField(props: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
   return (
     <div className="color-field">
       <div className="swatches">
@@ -187,14 +189,14 @@ export function ColorField(props: { value: string; onChange: (v: string) => void
             type="button"
             className={`swatch ${props.value.toLowerCase() === c.toLowerCase() ? "active" : ""} ${c ? "" : "none"}`}
             style={c ? { background: c } : undefined}
-            title={c || "なし"}
+            title={c || t("color.none")}
             onClick={() => props.onChange(c)}
           />
         ))}
       </div>
       <div className="color-row">
         <input type="color" className="color-picker" value={toHex(props.value)} onChange={(e) => props.onChange(e.target.value.toUpperCase())} />
-        <CommitInput value={props.value} onCommit={(v) => props.onChange(v.trim())} placeholder="#RRGGBB / 色名" mono />
+        <CommitInput value={props.value} onCommit={(v) => props.onChange(v.trim())} placeholder={t("color.placeholder")} mono />
       </div>
     </div>
   );

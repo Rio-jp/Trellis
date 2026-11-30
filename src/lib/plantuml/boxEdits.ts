@@ -2,6 +2,7 @@
  * Boxes in sequence diagrams (`box "業務層" #color … end box`): group participants,
  * e.g. to show which package / layer each class belongs to.
  */
+import { t } from "../i18n";
 import type { EditResult, LineEdit } from "./lineEdits";
 import { indentOf, quoteName, uniqueName } from "./names";
 import { boxOf, type Participant, type SeqBox, type SequenceModel } from "./sequenceModel";
@@ -17,7 +18,7 @@ export function boxMembers(model: SequenceModel, box: SeqBox): Participant[] {
 }
 
 function newBox(model: SequenceModel, title?: string): SeqBox {
-  const name = title ?? uniqueName("グループ", model.boxes.map((b) => b.title));
+  const name = title ?? uniqueName(t("src.group"), model.boxes.map((b) => b.title));
   return { title: name, color: "", line: -1, endLine: -1, indent: "", parent: null };
 }
 
@@ -74,8 +75,8 @@ export function unwrapBox(lines: string[], box: SeqBox): EditResult {
 }
 
 /** A new box holding one new participant (an empty box is not drawn). */
-export function addBox(model: SequenceModel, kind = "participant", baseName = "参加者"): EditResult {
-  const title = uniqueName("グループ", model.boxes.map((b) => b.title));
+export function addBox(model: SequenceModel, kind = "participant", baseName = t("src.participant")): EditResult {
+  const title = uniqueName(t("src.group"), model.boxes.map((b) => b.title));
   const name = uniqueName(baseName, model.participants.map((p) => p.id));
   // Not inside another box.
   let before = model.declInsertLine;
@@ -87,7 +88,7 @@ export function addBox(model: SequenceModel, kind = "participant", baseName = "�
 }
 
 /** Adds a participant at the end of the box. */
-export function addParticipantToBox(model: SequenceModel, box: SeqBox, kind = "participant", baseName = "参加者"): EditResult {
+export function addParticipantToBox(model: SequenceModel, box: SeqBox, kind = "participant", baseName = t("src.participant")): EditResult {
   const name = uniqueName(baseName, model.participants.map((p) => p.id));
   return { edits: [{ kind: "insert", before: box.endLine, lines: [`${box.indent}  ${kind} ${quoteName(name)}`] }], select: { type: "participant", id: name } };
 }

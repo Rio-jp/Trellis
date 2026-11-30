@@ -16,6 +16,7 @@ import type { SequenceModel } from "../lib/plantuml/sequenceModel";
 import { buildHitMap, selectionKey } from "../lib/plantuml/svgMap";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { selKey, useApp } from "../store";
+import { t, useT } from "../lib/i18n";
 import { Preview, type CanvasRect, type ConnectSpec, type DragSpec, type Hit, type PreviewCtx } from "./Preview";
 import { classHandles } from "./classInteractions";
 import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag } from "./sequenceInteractions";
@@ -103,7 +104,7 @@ function commitInline(info: DiagramInfo, sel: Selection, value: string) {
     if (p) commit(renamePackage(m, p, value));
   } else if (sel.type === "note") {
     const n = m?.notes.find((x) => x.line === sel.line);
-    if (n) commit(updateNote(n, { text: value.trim() || "メモ" }));
+    if (n) commit(updateNote(n, { text: value.trim() || t("src.note") }));
   } else if (sel.type === "line") {
     commit({ edits: [{ kind: "replace", line: sel.line, text: value }], select: sel });
   }
@@ -161,8 +162,8 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
           const part = model.participants.find((q) => q.id === s.id);
           const target = boxUnder(ctx, p);
           const current = part ? boxOf(model, part) : null;
-          const where = target !== current ? (target ? `「${target.title || "グループ"}」へ・` : "グループの外へ・") : "";
-          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label: `${where}${idx + 1} 番目へ` };
+          const where = target !== current ? (target ? t("drag.intoGroup", { name: target.title || t("src.group") }) : t("drag.outOfGroup")) : "";
+          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label: t("drag.toPosition", { where, n: idx + 1 }) };
         }
         // A provisional arrow between the message's own participants.
         if (s.type === "message") return messageDrag.preview(s, p, ctx);
@@ -227,7 +228,7 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
         const drop = packageDrop(s, p, ctx);
         if (!drop) return null;
         const r = drop.target ? ctx.rectsOf(`package:${drop.target.line}`)[0] : ctx.paper;
-        return { kind: "box", ...r, label: drop.target ? `「${drop.target.display}」へ移動` : "パッケージの外へ出す" };
+        return { kind: "box", ...r, label: drop.target ? t("drag.moveInto", { name: drop.target.display }) : t("drag.outOfPackage") };
       }
       if (s.type !== "member") return null;
       const target = targetEntity(ctx);
@@ -235,7 +236,7 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
       const entityRect = ctx.rectsOf(`entity:${target.id}`)[0];
       if (!entityRect) return null;
       const slots = memberSlots(ctx, target.id, s.line);
-      if (!slots.length) return { kind: "box", ...entityRect, label: target.id === s.id ? undefined : `${target.display} へ移動` };
+      if (!slots.length) return { kind: "box", ...entityRect, label: target.id === s.id ? undefined : t("drag.moveTo", { name: target.display }) };
       const idx = slotIndex(slots.map((x) => center(x.r).y), p.y);
       const above = slots[idx - 1]?.r;
       const below = slots[idx]?.r;
@@ -246,7 +247,7 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
         y1: y,
         x2: entityRect.x + entityRect.w - 4,
         y2: y,
-        label: target.id === s.id ? undefined : `${target.display} へ移動`,
+        label: target.id === s.id ? undefined : t("drag.moveTo", { name: target.display }),
       };
     },
     drop: (s, p, ctx) => {
@@ -269,6 +270,7 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
 }
 
 export function DiagramView({ info }: { info: DiagramInfo }) {
+  const t = useT();
   const mode = useApp((s) => s.mode);
   const svg = useApp((s) => s.render.svg);
   const lineOffset = useApp((s) => s.render.lineOffset);
@@ -450,9 +452,9 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
     hint =
       tool.kind === "relation"
         ? tool.from
-          ? "接続先のクラスをクリック。Esc で取り消し"
-          : "接続元のクラスから接続先へドラッグ (またはクリック→クリック)。Esc で終了"
-        : "送信元の参加者から送信先へドラッグ (またはクリック→クリック)。Esc で終了";
+          ? t("hint.relationTo")
+          : t("hint.relation")
+        : t("hint.message");
   }
 
   return (
@@ -460,7 +462,7 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
       {hint && <div className="tool-hint">{hint}</div>}
       {engineError && (
         <div className="engine-error">
-          <strong>描画エンジンのエラー</strong>
+          <strong>{t("engine.errorTitle")}</strong>
           <span>{engineError}</span>
         </div>
       )}
@@ -481,7 +483,7 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         bandHitTypes={model?.type === "sequence" ? ["message", "participant"] : model ? ["package"] : undefined}
         overlay={overlay}
         onContext={onContext}
-        emptyMessage={engineError || empty ? null : <span>描画中…</span>}
+        emptyMessage={engineError || empty ? null : <span>{t("status.rendering")}</span>}
       />
       {empty && !engineError && mode !== "code" && <StartScreen info={info} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} entries={menu.entries} onClose={() => setMenu(null)} />}
@@ -527,21 +529,28 @@ function InlineEditor({ edit, onDone }: { edit: InlineEdit; onDone: (v: string |
 
 /** Start screen for an empty diagram: pick what to draw. */
 function StartScreen({ info }: { info: DiagramInfo }) {
+  const t = useT();
+  const [beforeCode, rest = ""] = t("start.foot").split("{code}");
+  const [between, afterSample = ""] = rest.split("{sample}");
   return (
     <div className="start-screen">
       <div className="start-card">
-        <h2>何を作りますか？</h2>
-        <p>図の種類を選ぶと、ひな形が入ってすぐに編集を始められます。</p>
+        <h2>{t("start.title")}</h2>
+        <p>{t("start.lead")}</p>
         <div className="start-grid">
           {START_CHOICES.map((c) => (
             <button key={c.type} className="start-choice" onClick={() => startDiagram(info, c.type)}>
-              <b>{c.label}</b>
-              <span>{c.hint}</span>
+              <b>{t(c.label)}</b>
+              <span>{t(c.hint)}</span>
             </button>
           ))}
         </div>
         <p className="start-foot">
-          コードを書く場合は <kbd className="kbd">Ctrl+3</kbd>、サンプルから始める場合は <kbd className="kbd">Ctrl+N</kbd>
+          {beforeCode}
+          <kbd className="kbd">Ctrl+3</kbd>
+          {between}
+          <kbd className="kbd">Ctrl+N</kbd>
+          {afterSample}
         </p>
       </div>
     </div>
