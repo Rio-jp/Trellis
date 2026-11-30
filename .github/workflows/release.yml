@@ -1,0 +1,92 @@
+# Builds the Windows installers on every push to main and publishes them as the
+# release `v<version>` of this repository (Rio-jp/Trellis).
+#
+# - New version      -> a new release (installed apps offer the update on startup)
+# - Same version     -> the existing release is overwritten (notes + installers + latest.json)
+#
+# Rules: CLAUDE.md "リリースと更新のルール". Required secrets:
+#   TAURI_SIGNING_PRIVATE_KEY           updater signing key (its public key is in tauri.conf.json)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (empty)
+# Releases are published with the workflow's GITHUB_TOKEN (contents: write).
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPO: Rio-jp/Trellis
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Check secrets
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          [ "$HAS_KEY" = "true" ] || { echo "::error::secret TAURI_SIGNING_PRIVATE_KEY がありません"; exit 1; }
+
+      - run: npm ci
+
+      - name: Check version and CHANGELOG
+        run: node scripts/version.mjs check
+
+      - name: Test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Fetch PlantUML
+        run: npm run fetch:plantuml
+
+      - name: Build installers
+        run: npx tauri build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Release notes and update manifest
+        shell: bash
+        run: |
+          node scripts/version.mjs notes > notes.md
+          node scripts/updater-manifest.mjs --repo "$RELEASES_REPO" --notes notes.md --out release-assets
+          printf '\n\n---\nビルド元: %s@%s\n' "$GITHUB_REPOSITORY" "${GITHUB_SHA::7}" > footer.md
+          cat notes.md footer.md > release-notes.md
+
+      - name: Publish (create, or overwrite the same version)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node scripts/version.mjs current)
+          TAG="v$VERSION"
+          if gh release view "$TAG" -R "$RELEASES_REPO" > /dev/null 2>&1; then
+            echo "Overwriting release $TAG"
+            gh release edit "$TAG" -R "$RELEASES_REPO" --title "Trellis $VERSION" --notes-file release-notes.md --latest
+            gh release upload "$TAG" -R "$RELEASES_REPO" release-assets/* --clobber
+          else
+            echo "Creating release $TAG"
+            gh release create "$TAG" -R "$RELEASES_REPO" --title "Trellis $VERSION" --notes-file release-notes.md --latest release-assets/*
+          fi
