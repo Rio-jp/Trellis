@@ -4,9 +4,9 @@
 # - New version      -> a new release (installed apps offer the update on startup)
 # - Same version     -> the existing release is overwritten (notes + installers + latest.json)
 #
-# Rules: CLAUDE.md "リリースと更新のルール". Required secrets:
+# Rules: CONTRIBUTING.md (versions and changelog). Required secrets:
 #   TAURI_SIGNING_PRIVATE_KEY           updater signing key (its public key is in tauri.conf.json)
-#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (empty)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (optional)
 # Releases are published with the workflow's GITHUB_TOKEN (contents: write).
 name: Release
 
@@ -24,20 +24,24 @@ env:
 
 jobs:
   release:
+    # Manual runs are allowed only from main, so a release never comes from another branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
 
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
 

@@ -2,6 +2,17 @@
   "name": "trellis",
   "private": true,
   "version": "0.2.0",
+  "description": "A desktop editor for building PlantUML diagrams with clicks and drags",
+  "license": "MIT",
+  "author": "Rio",
+  "homepage": "https://rio-jp.github.io/Trellis/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rio-jp/Trellis.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Rio-jp/Trellis/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

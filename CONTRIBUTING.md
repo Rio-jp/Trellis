@@ -1,39 +1,46 @@
-# コントリビューションガイド
+**English** | [日本語](CONTRIBUTING.ja.md)
 
-Trellis への貢献ありがとうございます。バグ報告・機能提案・プルリクエストを歓迎します。
-（アプリの概要と開発環境のセットアップは [README.md](README.md) の「開発」節をご覧ください。）
+# Contributing to Trellis
 
-## 作業の流れ
+Thanks for your interest! Bug reports, feature ideas, and pull requests are all welcome — in English or Japanese.
+For an overview of the app and the development setup, see the "Development" section of the [README](README.md#development).
 
-1. Issue で相談するか、作業ブランチを切ってください（`main` へ直接コミットしない）
-2. 変更したら、プルリクエストの前に次をすべて通してください
+## Workflow
+
+1. Open an issue to discuss larger changes first, or just create a branch (never commit to `main` directly — it is protected)
+2. Before opening a pull request, make sure all of these pass:
    - `npm run typecheck`
    - `npm test`
-   - UI に関わる変更は `npm run dev` を起動した状態で `npm run test:e2e` と `npm run test:system -- --url http://localhost:1420/`
-3. プルリクエストを `main` 宛てに出してください
+   - For UI changes, with `npm run dev` running: `npm run test:e2e` and `npm run test:system -- --url http://localhost:1420/`
+3. Open the pull request against `main`. CI ("Typecheck, tests and build") must be green
 
-`main` へのマージはそのままリリース（GitHub Actions がインストーラーを発行）になります。
+Merging into `main` is a release: GitHub Actions builds signed Windows installers and publishes them to [Releases](https://github.com/Rio-jp/Trellis/releases).
 
-## 実装の約束
+## Implementation rules
 
-- 図の編集はすべて「ソース行の置換・挿入・削除」（`LineEdit`）として CodeMirror に適用してください。**ソースが唯一の正**です。GUI 側だけに状態を持つ実装はしないでください
-- 図の上のドラッグは pointer イベントで実装してください（Tauri + Windows では HTML5 のドラッグ&ドロップが使えません）
-- PlantUML の仕様に関わる挙動は、推測ではなく実エンジンで確認してから実装してください（既知の注意点は [CLAUDE.md](CLAUDE.md) の「PlantUML の注意点」にまとめています）
+- **The source is the single source of truth.** Every diagram edit is applied to CodeMirror as "replace / insert / delete source lines" (`LineEdit`). Do not keep diagram state only on the GUI side
+- Implement dragging on the diagram with pointer events (HTML5 drag & drop does not work in Tauri on Windows)
+- Verify PlantUML behavior with the real engine instead of guessing. Known pitfalls:
+  - If a line referencing a class (relation, note) appears **before** that class is declared inside a package, PlantUML creates a second class with the same name. Edits that move things must keep references after declarations
+  - Empty packages and empty boxes are not rendered
+  - Sequence diagram boxes have no attributes in the SVG: a `rect` and a bold `text` appear before the participants (in source order). The rect covers the whole diagram height, so only the title is clickable
+  - In `participant 在庫 as Stock` (both unquoted), the part after `as` (Stock) is the ID
+  - Non-ASCII characters in the SVG's `data-*` attributes are replaced with `.`
 
-## バージョンと変更履歴
+## Versions and the changelog
 
-- 利用者に届けたい変更（機能追加・不具合修正・見た目の変更）は、必ずバージョンを上げてください。上げないと同じ Release が上書きされるだけで、インストール済みの利用者に更新が通知されません
-- バージョンはスクリプトで上げます（手で一部だけ書き換えない）
+- **Any change users should receive (features, fixes, visual changes) must bump the version.** Otherwise the same release is just overwritten and installed apps are not notified
+- Changes to docs, CI, or tests only do not need a bump
+- Always bump with the script (it updates five files at once):
 
   ```sh
-  node scripts/version.mjs bump 0.2.0   # 関係ファイルと CHANGELOG の節をまとめて更新
-  node scripts/version.mjs check        # CI と同じ検査
+  node scripts/version.mjs bump 0.3.0   # package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock + a CHANGELOG section
+  node scripts/version.mjs check        # the same check CI runs
   ```
 
-- 番号の付け方：パッチ（z）＝不具合修正・小さな改善／マイナー（y）＝機能追加／メジャー（x）＝保存形式や操作が大きく変わるとき（1.0.0 までは y で扱ってよい）
-- [CHANGELOG.md](CHANGELOG.md) の節は、そのままリリースノートとアプリの「更新のお知らせ」に表示されます。読むのは利用者なので、「何ができるようになったか / 何が直ったか」を日本語で書き、見出しは `### 追加` / `### 改善` / `### 修正`（必要なら `### 注意`）を使ってください。内部の実装・ファイル名・関数名は書かないでください
+- Numbering (x.y.z): z = fixes and small improvements, y = new features, x = big changes to the file format or operation (until 1.0.0, y is fine)
+- The `## [x.y.z] - date` section of [CHANGELOG.md](CHANGELOG.md) is shown as-is as the release notes and in the app's "update available" dialog. Write for users: what they can now do or what was fixed — no internal names. Use the headings `### 追加` (added) / `### 改善` (improved) / `### 修正` (fixed), and `### 注意` (notes) if needed, one `- ` item per line, and never leave an empty `- `. The dialog supports only `###` headings, `- ` bullets, paragraphs, `` `code` `` and `**bold**`
 
-## 秘密情報
+## Secrets
 
-- 署名鍵などの秘密情報をリポジトリにコミットしないでください（リリースに必要な secrets は GitHub 側に登録されています）
-- 署名鍵を作り直すと配布済みのアプリが自動更新できなくなります。鍵の扱いは [CLAUDE.md](CLAUDE.md) の「秘密情報」を参照してください
+Never commit signing keys or other credentials. The secrets needed for releases are stored in the repository settings on GitHub; contributors do not need them (`npm run app:build` builds an unsigned installer for local testing).

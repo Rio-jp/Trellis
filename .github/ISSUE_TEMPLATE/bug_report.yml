@@ -1,0 +1,42 @@
+name: Bug report / 不具合の報告
+description: Something does not work as expected / 期待どおりに動かない
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! English or Japanese is fine. / 日本語でも英語でも構いません。
+        Security problems: please use the Security tab instead of an issue. / 脆弱性は Issue ではなく Security タブから報告してください。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 起きたこと
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: PlantUML source to reproduce / 再現できる PlantUML ソース
+      description: A minimal diagram that shows the problem, if any.
+      render: plantuml
+  - type: input
+    id: version
+    attributes:
+      label: Trellis version / バージョン
+      description: Help (?) → version, e.g. 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version / Windows のバージョン
+      placeholder: Windows 11 23H2
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition / 種類
+      options:
+        - Installer (setup.exe / MSI)
+        - Portable (zip)
+        - Built from source

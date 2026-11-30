@@ -1,44 +1,129 @@
-[English](README.md) | **日本語**
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="Trellis" width="96" height="96">
 
 # Trellis
 
+**PlantUML の図を、クリックとドラッグで組み立てるデスクトップエディタ**
+
+文法を覚えていなくても図が作れて、保存されるのはふつうの PlantUML ソース。
+
+[![Release](https://img.shields.io/github/v/release/Rio-jp/Trellis?label=%E6%9C%80%E6%96%B0%E7%89%88)](https://github.com/Rio-jp/Trellis/releases/latest)
+[![CI](https://github.com/Rio-jp/Trellis/actions/workflows/ci.yml/badge.svg)](https://github.com/Rio-jp/Trellis/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)
+
+[公式サイト](https://rio-jp.github.io/Trellis/) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.md) ・ [English](README.md)
+
+<img src="docs/images/direct-edit.png" alt="クラス図を直接編集しているところ。中央の図でクラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる" width="900">
+
+</div>
+
 > **Trellis（トレリス）** — つる植物を支える格子棚。図の構造を組み立てて支えるイメージ。
 
-PlantUML の図を GUI で組み立てられるデスクトップエディタです。
-PlantUML の文法を覚えていなくても、クリックとドラッグで図を作り、見た目を調整できます。
-保存されるのは普通の PlantUML ソースなので、既存のツールやリポジトリとそのまま共有できます。
+## Trellis でできること
 
-## 特長
+PlantUML はテキストで図を書ける便利なツールですが、文法を覚えるまでが大変です。
+Trellis では、図そのものをクリック・ドラッグして編集すると、その操作がそのまま PlantUML ソースの書き換えになります。
 
-- **4 つの編集モード**（`Ctrl+1`〜`Ctrl+4`）
-  - **プレビュー**：図だけを大きく表示
-  - **分割**：左にコード、右にプレビュー。図をクリックすると該当行へジャンプ
-  - **コード**：補完・スニペット挿入つきのエディタ
-  - **直接編集**：プレビューを見ながらクリック・ドラッグで編集
-- **直接編集できる図**：クラス図・オブジェクト図・シーケンス図
-  - 要素の追加・名前変更（ダブルクリック／F2）・削除（Delete）
-  - 関係・メッセージはツールを選んで要素間をドラッグ
-  - クラス図：クラスにカーソルを合わせると枠に接続点が出て、別のクラスへドラッグすると関係を追加。関係の両端の ● を別のクラスへドラッグすると付け替え
-  - シーケンス図のグループ（box）：参加者を「新しいグループで囲む」、参加者をグループへドラッグして出し入れ、タイトルをダブルクリックで名前変更。パッケージや層の区別に使えます
-  - パッケージ：選択したクラスを「新しいパッケージで囲む」、クラスをパッケージへドラッグして出し入れ、ダブルクリックで名前変更、種類（フォルダ・フレーム・ノードなど）や色の変更。Delete は枠だけを外し、中のクラスは残す
-  - インスペクタで種類・ステレオタイプ・色・メンバー・多重度・矢印などを編集
-  - その他の図も、図の中の文字をクリックすると対応するソース行を編集可能
-- **PlantUML が対応する図はすべて表示可能**（ユースケース、アクティビティ、状態、コンポーネント、配置、タイミング、ER、マインドマップ、WBS、ガント、JSON/YAML、Salt、nwdiag など）
-- **迷わず始められる**：空の図では「何を作りますか？」から図の種類を選ぶだけでひな形が入る。パレットは図の種類を切り替え可能・部品を検索可能
-- **ノートも図の上で編集**：選択中の要素にワンクリックで付けられ、ダブルクリックで複数行編集（Shift+Enter で改行）、位置・相手・色も変更可能
-- **右クリックメニュー**：要素ごとに「属性を追加」「ノートを付ける」「種類の変更」「色」「フラグメントで囲む」などをその場で実行
-- **draw.io のような操作**
-  - クリックで選択、**Ctrl+クリック**で複数選択、空白をドラッグで**範囲選択**、Ctrl+A ですべて選択
-  - 複数選択して色・ステレオタイプをまとめて変更、まとめて削除
-  - **ドラッグ&ドロップで並べ替え**：シーケンス図の参加者（左右）・メッセージ（上下）、クラスのメンバー（上下／別のクラスへ移動）
-- **複数ファイルをタブで編集**（VS Code 風）：タブごとに Undo 履歴を保持、ドラッグで並べ替え、中クリック／Ctrl+W で閉じる、Ctrl+Tab で切替、前回開いていたファイルを復元
-- **サンプル 30 種類以上**：カテゴリ別に並べ、選ぶとその場で実際の図をプレビュー
-- **見た目の調整を GUI で**：テーマ、レイアウト方向、線の形、手書き風、フォント、色など（`skinparam` として書き込み）
-- **完全オフライン**：PlantUML 本体（MIT 版）を同梱。Graphviz がなくても内蔵 Smetana で配置計算
-- **高速**：PlantUML を常駐させ（`-pipe` モード）、JVM 起動コストは初回のみ。描画結果はキャッシュ
-- **Undo/Redo は全モード共通**：GUI 操作もすべてソースへの編集として記録
+- **図の上で直接編集** — クラス図・オブジェクト図・シーケンス図は、要素の追加、名前の変更、関係を引く、並べ替えまでマウスでできます
+- **ソースが唯一の正** — GUI の操作はすべてソースの編集として記録されます。手でコードを書き換えても GUI がすぐ追従し、Undo/Redo も共通です
+- **保存されるのはふつうの `.puml`** — 既存のリポジトリ、ドキュメント、CI にそのまま入れられます。独自形式に閉じ込めません
+- **完全オフラインで高速** — PlantUML 本体（MIT 版）を同梱し、常駐させて描画します。小さな図なら 10 ms 前後で再描画します
 
-## 描画速度
+## スクリーンショット
+
+### 直接編集：右クリックでその場で操作
+
+要素ごとに「属性を追加」「ノートを付ける」「ここから関係を引く」「色」などをその場で実行できます。
+
+<img src="docs/images/context-menu.png" alt="クラスを右クリックしたメニュー。名前の変更、属性・操作の追加、ノート、関係、パッケージで囲む、背景色、削除が並ぶ" width="900">
+
+### シーケンス図：メッセージもグループもマウスで
+
+ツールを選んで参加者の間をドラッグするとメッセージを追加できます。参加者やメッセージはドラッグで並べ替えられ、ループや条件分岐（複合フラグメント）もワンクリックで囲めます。
+
+<img src="docs/images/sequence-edit.png" alt="シーケンス図の直接編集。左に参加者・メッセージ・複合フラグメントのパレット、右に選択中のメッセージのプロパティ" width="900">
+
+### 分割表示：コードと図を並べて
+
+左でコードを書くと右の図がすぐ更新されます。図をクリックすると該当行へジャンプします。
+
+<img src="docs/images/split-view.png" alt="左に PlantUML のコード、右に描画されたシーケンス図を並べた分割表示" width="900">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/new-diagram.png" alt="新しい図のダイアログ。カテゴリ別のサンプル一覧と、選んだサンプルの実際の図のプレビュー"></td>
+<td width="50%"><img src="docs/images/style-panel.png" alt="スタイルパネル。テーマ、レイアウト方向、線の形、手書き風、色、フォントなどを GUI で設定できる"></td>
+</tr>
+<tr>
+<td><b>30 種類以上のサンプル</b><br>選ぶとその場で実際の図をプレビュー。ひな形から始められます</td>
+<td><b>見た目も GUI で調整</b><br>テーマ、レイアウト方向、線の形、手書き風、色、フォント（<code>skinparam</code> として書き込み）</td>
+</tr>
+</table>
+
+### PlantUML のすべての図に対応
+
+ユースケース、アクティビティ、状態、コンポーネント、配置、タイミング、ER、マインドマップ、WBS、ガント、JSON/YAML、Salt、nwdiag なども表示・編集できます。直接編集に対応していない図でも、図の中の文字をクリックすると対応するソース行を編集できます。
+
+<img src="docs/images/activity-preview.png" alt="スイムレーンつきのアクティビティ図をプレビュー表示したところ" width="900">
+
+## インストール
+
+1. [最新の Release](https://github.com/Rio-jp/Trellis/releases/latest) から `Trellis_x.y.z_x64-setup.exe` をダウンロードして実行します（MSI 版もあります）
+2. **Java 11 以降**が必要です。`JAVA_HOME` か `PATH` の `java` を自動で使います。見つからない場合は設定画面で場所を指定できます
+   - まだ入っていなければ、たとえば `winget install Microsoft.OpenJDK.21` で入れられます
+3. Graphviz は不要です（入っていれば自動で使います）
+
+インストール後は、起動時に新しいバージョンを確認し、更新内容を表示してワンクリックで更新できます（設定で止められます）。
+
+> 現在は Windows 版のみを配布しています。画面の表示は日本語です。
+
+## 主な機能
+
+<details>
+<summary><b>4 つの編集モード</b>（<code>Ctrl+1</code>〜<code>Ctrl+4</code>）</summary>
+
+- **プレビュー**：図だけを大きく表示
+- **分割**：左にコード、右にプレビュー。図をクリックすると該当行へジャンプ
+- **コード**：補完・スニペット挿入つきのエディタ
+- **直接編集**：プレビューを見ながらクリック・ドラッグで編集
+
+</details>
+
+<details>
+<summary><b>直接編集</b>（クラス図・オブジェクト図・シーケンス図）</summary>
+
+- 要素の追加・名前変更（ダブルクリック／F2）・削除（Delete）
+- 関係・メッセージはツールを選んで要素間をドラッグ
+- クラス図：クラスにカーソルを合わせると枠に接続点が出て、別のクラスへドラッグすると関係を追加。関係の両端の ● を別のクラスへドラッグすると付け替え
+- シーケンス図のグループ（box）：参加者を「新しいグループで囲む」、参加者をグループへドラッグして出し入れ、タイトルをダブルクリックで名前変更
+- パッケージ：選択したクラスを「新しいパッケージで囲む」、クラスをドラッグして出し入れ、種類（フォルダ・フレーム・ノードなど）や色の変更。Delete は枠だけを外し、中のクラスは残す
+- インスペクタで種類・ステレオタイプ・色・メンバー・多重度・矢印などを編集
+- ノートも図の上で：選択中の要素にワンクリックで付け、ダブルクリックで複数行編集（Shift+Enter で改行）
+
+</details>
+
+<details>
+<summary><b>draw.io のような操作</b></summary>
+
+- クリックで選択、**Ctrl+クリック**で複数選択、空白をドラッグで**範囲選択**、Ctrl+A ですべて選択
+- 複数選択して色・ステレオタイプをまとめて変更、まとめて削除
+- **ドラッグ&ドロップで並べ替え**：シーケンス図の参加者（左右）・メッセージ（上下）、クラスのメンバー（上下／別のクラスへ移動）
+
+</details>
+
+<details>
+<summary><b>タブ・ファイル</b></summary>
+
+- 複数ファイルをタブで編集（VS Code 風）。タブごとに Undo 履歴を保持
+- ドラッグで並べ替え、中クリック／Ctrl+W で閉じる、Ctrl+Tab で切替
+- 前回開いていたファイルを復元
+
+</details>
+
+<details>
+<summary><b>描画速度</b></summary>
 
 PlantUML 1.2025.10 / Java 11 / Windows 11 での実測値です。
 
@@ -54,52 +139,38 @@ PlantUML 1.2025.10 / Java 11 / Windows 11 での実測値です。
 - PlantUML を `-pipe` モードで常駐させ、JVM の起動コストは最初の 1 回だけにする
 - JIT を C1 のみにする（`-XX:TieredStopAtLevel=1`）。この用途では C2 ありより約 4 割速いことを確認
 - アプリ起動直後に代表的な図で JIT をウォームアップしておく
-- 入力のたびに固定時間待つのではなく、「描画中なら最新の 1 件だけ予約する」方式にして、待ち時間なしでも描画要求が溜まらないようにする
+- 「描画中なら最新の 1 件だけ予約する」方式にして、待ち時間なしでも描画要求が溜まらないようにする
 - 同じソースの描画結果はキャッシュする（Undo/Redo やページ切替は即時）
 - 構文エラーのときは直前の正常な図を表示し続けて、画面のちらつきを防ぐ
 - 既定のレイアウトエンジンは内蔵 Smetana（Graphviz は描画のたびに外部プロセスを起動するため遅い）
 
-## 必要なもの
+</details>
+
+## 開発
 
 | 用途 | 必要なもの |
 | --- | --- |
-| 実行 | Java 11 以降（`JAVA_HOME` または `PATH` 上の `java`。設定画面で場所を指定も可） |
-| 開発 | Node.js 20+, Rust (stable), Tauri 2 の前提ツール（Windows は WebView2 / MSVC） |
-| 任意 | Graphviz（入っていれば自動で使用。なくても動作します） |
-
-## 開発
+| 開発 | Node.js 20+, Rust (stable), Java 11+, Tauri 2 の前提ツール（Windows は WebView2 / MSVC） |
+| 任意 | Graphviz（入っていれば自動で使用） |
 
 ```sh
 npm install
 npm run app:dev     # PlantUML jar を取得（SHA-256 検証）して tauri dev を起動
+npm run dev         # ブラウザだけで UI を開発（開発サーバーが同梱 jar で描画）
 npm test            # パーサ・編集操作・SVG 対応付けのユニットテスト
-npm run dev         # ブラウザだけで UI を開発（開発サーバが同梱 jar で描画）
+npm run typecheck
 npm run test:e2e    # Edge を自動操作する E2E テスト（npm run dev 起動中に実行）
 npm run test:system -- --url http://localhost:1420/   # 総合試験（下記）
-npm run typecheck
 cd src-tauri && cargo test   # Rust 側（描画プロセス管理）のテスト
+npm run app:build   # 動作確認用のインストーラーを手元で作る（署名鍵は不要）
 ```
 
-インストーラーを手元で作る（動作確認用。署名鍵は不要）:
+- `scripts/fetch-plantuml.mjs` が `src-tauri/resources/plantuml.jar` を取得し、公式リリースの SHA-256 と照合します（jar はリポジトリに含めません）
+- README とサイトのスクリーンショットは、`npm run dev` を起動した状態で `node e2e/screenshots.mjs` を実行すると撮り直せます
+- 配布用のインストーラーは `main` へのマージで GitHub Actions が署名付きで作り、[Releases](https://github.com/Rio-jp/Trellis/releases) に置きます。バージョンの上げ方と更新履歴の書き方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください
 
-```sh
-npm run app:build
-```
-
-配布用のインストーラーは `main` へのマージで GitHub Actions が作ります（下記「リリースと自動更新」）。
-
-`scripts/fetch-plantuml.mjs` が `src-tauri/resources/plantuml.jar` を取得し、公式リリースの SHA-256 と照合します（jar はリポジトリには含めません）。
-
-## リリースと自動更新
-
-`main` にマージすると GitHub Actions が Windows インストーラーを作り、公開リポジトリ
-[Rio-jp/Trellis](https://github.com/Rio-jp/Trellis/releases) の Release に置きます
-（同じバージョンなら上書き）。インストール済みのアプリは起動時に新しいバージョンを見つけると、
-[CHANGELOG.md](CHANGELOG.md) の更新内容を表示し、ワンクリックで更新します。
-
-バージョンの上げ方・更新内容の書き方・必要な secrets は [CLAUDE.md](CLAUDE.md) の「リリースと更新のルール」にまとめています。
-
-## 総合試験
+<details>
+<summary><b>総合試験</b></summary>
 
 `e2e/system.mjs` は、全サンプル図の全要素（クラス・メンバー・関係・ノート・参加者・メッセージ・フラグメント）に対して
 **右クリックメニューの全項目・Delete・右パネルの全選択肢・パレットの全部品**を実際の UI で操作し、毎回次を自動確認します。
@@ -111,7 +182,10 @@ npm run app:build
 PlantUML の仕様上エラーになるのが正しい操作は、理由付きで `EXPECTED_ERRORS` に登録しています。
 ネイティブのファイルダイアログ・保存・ウィンドウを閉じる確認などは自動化の対象外です。
 
-## 構成
+</details>
+
+<details>
+<summary><b>構成と、直接編集の仕組み</b></summary>
 
 ```
 src/
@@ -139,14 +213,18 @@ src-tauri/
   src/lib.rs              Tauri コマンド（render, ファイル入出力など）
 ```
 
-### 直接編集の仕組み
-
 1. ソースを行単位で解析してモデル（エンティティ・関係・参加者・メッセージ）を作る
 2. PlantUML の SVG が持つ `data-qualified-name` / `data-entity-1/2(-uid)` / `data-participant-1/2` / `data-source-line` 属性でモデルと対応付ける（名前 → 行番号 → 出現順の順にフォールバック）
 3. GUI 操作は「行の置換・挿入・削除」に変換して CodeMirror にトランザクションとして適用する
 
 ソースが唯一の正なので、コードを手で書き換えても GUI 側は常に追従します。
 
+</details>
+
+## 貢献
+
+不具合の報告、機能の提案、プルリクエストを歓迎します。作業の流れと実装の約束は [CONTRIBUTING.md](CONTRIBUTING.md) にまとめています。
+
 ## ライセンス
 
-MIT。同梱する PlantUML は [MIT 版ビルド](https://github.com/plantuml/plantuml)（plantuml-mit）です。
+[MIT](LICENSE)。同梱する PlantUML は [MIT 版ビルド](https://github.com/plantuml/plantuml)（plantuml-mit）です。
