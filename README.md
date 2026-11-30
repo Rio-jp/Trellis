@@ -16,6 +16,7 @@ No need to memorize the syntax — and what you save is plain PlantUML source.
 [Website](https://rio-jp.github.io/Trellis/) · [▶ Demo video](https://rio-jp.github.io/Trellis/video/demo-en.mp4) · [Download](https://github.com/Rio-jp/Trellis/releases/latest) · [Changelog](CHANGELOG.md) · [日本語](README.ja.md)
 
 <img src="docs/images/en/direct-edit.png" alt="Editing a class diagram directly. Selecting a class in the diagram shows its name, kind, color and members in the panel on the right" width="900">
+<img src="docs/images/demo.gif" alt="Trellis demo: editing a diagram with clicks and drags" width="900">
 
 </div>
 
