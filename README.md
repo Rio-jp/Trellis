@@ -1,44 +1,131 @@
-**English** | [日本語](README.ja.md)
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="Trellis" width="96" height="96">
 
 # Trellis
 
+**A desktop editor for building PlantUML diagrams with clicks and drags**
+
+No need to memorize the syntax — and what you save is plain PlantUML source.
+
+[![Release](https://img.shields.io/github/v/release/Rio-jp/Trellis)](https://github.com/Rio-jp/Trellis/releases/latest)
+[![CI](https://github.com/Rio-jp/Trellis/actions/workflows/ci.yml/badge.svg)](https://github.com/Rio-jp/Trellis/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)
+
+[Website](https://rio-jp.github.io/Trellis/) · [Download](https://github.com/Rio-jp/Trellis/releases/latest) · [Changelog](CHANGELOG.md) · [日本語](README.ja.md)
+
+<img src="docs/images/direct-edit.png" alt="Editing a class diagram directly. Selecting a class in the diagram shows its name, kind, color and members in the panel on the right" width="900">
+
+</div>
+
 > **Trellis** — a lattice frame that supports climbing plants. It holds up the structure of your diagrams as you build them.
 
-A desktop editor for building PlantUML diagrams in a GUI.
-You don't need to memorize PlantUML syntax: create diagrams and adjust their appearance with clicks and drags.
-What gets saved is plain PlantUML source, so you can share it with your existing tools and repositories as-is.
+## Why Trellis?
+
+PlantUML lets you write diagrams as text, but learning the syntax takes time.
+In Trellis you click and drag on the diagram itself, and every operation becomes an edit to the PlantUML source.
+
+- **Edit on the diagram** — in class, object, and sequence diagrams you can add elements, rename them, draw relations, and reorder things with the mouse
+- **The source is the single source of truth** — every GUI operation is recorded as a source edit. Hand-edit the code and the GUI follows instantly; Undo/Redo is shared across all modes
+- **Saves plain `.puml` files** — drop them into existing repositories, docs, and CI. No proprietary format
+- **Fully offline and fast** — the PlantUML engine (MIT build) is bundled and kept resident; small diagrams re-render in about 10 ms
+
+## Screenshots
+
+> The UI is currently in Japanese.
+
+### Direct editing: act in place from the right-click menu
+
+Each element has actions such as "Add attribute", "Attach note", "Draw a relation from here", and "Color".
+
+<img src="docs/images/context-menu.png" alt="Right-click menu on a class: rename, add attribute/operation, note, relation, surround with package, background color, delete" width="900">
+
+### Sequence diagrams: messages and groups with the mouse
+
+Pick a tool and drag between participants to add a message. Participants and messages can be reordered by dragging, and loops or alternatives (combined fragments) wrap a message in one click.
+
+<img src="docs/images/sequence-edit.png" alt="Direct editing of a sequence diagram: palette of participants, messages and fragments on the left, properties of the selected message on the right" width="900">
+
+### Split view: code and diagram side by side
+
+Type on the left and the diagram on the right updates immediately. Click the diagram to jump to the corresponding line.
+
+<img src="docs/images/split-view.png" alt="Split view with PlantUML code on the left and the rendered sequence diagram on the right" width="900">
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/new-diagram.png" alt="New diagram dialog: samples by category with a live preview of the selected one"></td>
+<td width="50%"><img src="docs/images/style-panel.png" alt="Style panel: theme, layout direction, line style, hand-drawn look, colors and fonts"></td>
+</tr>
+<tr>
+<td><b>30+ samples</b><br>Picking one previews the real diagram on the spot. Start from a template</td>
+<td><b>Adjust the look in the GUI</b><br>Theme, layout direction, line style, hand-drawn look, colors, fonts (written as <code>skinparam</code>)</td>
+</tr>
+</table>
+
+### Every PlantUML diagram type
+
+Use case, activity, state, component, deployment, timing, ER, mind map, WBS, Gantt, JSON/YAML, Salt, nwdiag, and more can be displayed and edited. For diagram types without direct editing, clicking any text in the diagram jumps to the corresponding source line.
+
+<img src="docs/images/activity-preview.png" alt="An activity diagram with swimlanes in preview mode" width="900">
+
+## Install
+
+1. Download `Trellis_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Rio-jp/Trellis/releases/latest) and run it (an MSI is also available)
+2. **Java 11 or later** is required. Trellis uses `java` from `JAVA_HOME` or `PATH`; you can also set its location in the settings
+   - If you don't have it yet: `winget install Microsoft.OpenJDK.21`
+3. Graphviz is not required (it is used automatically if installed)
+
+Once installed, Trellis checks for a new version at startup, shows what changed, and updates in one click (this can be turned off in the settings).
+
+> Only Windows builds are distributed at the moment.
 
 ## Features
 
-- **Four editing modes** (`Ctrl+1` to `Ctrl+4`)
-  - **Preview**: shows just the diagram, large
-  - **Split**: code on the left, preview on the right. Clicking the diagram jumps to the corresponding line
-  - **Code**: an editor with completion and snippet insertion
-  - **Direct edit**: edit by clicking and dragging while looking at the preview
-- **Diagrams you can edit directly**: class, object, and sequence diagrams
-  - Add elements, rename them (double-click / F2), delete them (Delete)
-  - Relations and messages: pick a tool, then drag between elements
-  - Class diagrams: hover a class to reveal connection points on its border; drag to another class to add a relation. Drag the ● handles at either end of a relation to reattach it to a different class
-  - Sequence diagram groups (boxes): "Surround participants with a new group", drag participants in and out of groups, double-click a title to rename. Handy for distinguishing packages and layers
-  - Packages: "Surround selected classes with a new package", drag classes in and out, double-click to rename, change the kind (folder, frame, node, …) and color. Delete removes only the frame and keeps the classes inside
-  - Edit kind, stereotype, color, members, multiplicity, arrows, and more in the inspector
-  - For other diagram types, click any text in the diagram to edit the corresponding source line
-- **Every diagram type PlantUML supports can be displayed** (use case, activity, state, component, deployment, timing, ER, mind map, WBS, Gantt, JSON/YAML, Salt, nwdiag, and more)
-- **Easy to start**: an empty diagram asks "What do you want to make?" and inserts a template for the chosen type. The palette can switch diagram types and search parts
-- **Notes are edited on the diagram too**: attach one to the selected element with one click, double-click for multi-line editing (Shift+Enter for a new line), change position, target, and color
-- **Right-click menus**: run actions in place for each element — "Add attribute", "Attach note", "Change kind", "Color", "Surround with fragment", and more
-- **draw.io-like operation**
-  - Click to select, **Ctrl+click** for multiple selection, drag on empty space for **rubber-band selection**, Ctrl+A to select all
-  - Change color/stereotype for multiple elements at once, or delete them together
-  - **Drag & drop to reorder**: sequence participants (left/right) and messages (up/down), class members (up/down, or move to another class)
-- **Multiple files in tabs** (VS Code style): per-tab undo history, drag to reorder, middle-click / Ctrl+W to close, Ctrl+Tab to switch, previously open files are restored
-- **30+ samples**: organized by category; picking one previews the actual diagram on the spot
-- **Style adjustments in the GUI**: theme, layout direction, line style, hand-drawn look, fonts, colors, and more (written back as `skinparam`)
-- **Fully offline**: the PlantUML engine (MIT build) is bundled. Layout is computed by the built-in Smetana engine when Graphviz is unavailable
-- **Fast**: PlantUML stays resident (`-pipe` mode), so the JVM startup cost is paid only on the first render. Render results are cached
-- **One shared Undo/Redo across all modes**: GUI operations are recorded as edits to the source
+<details>
+<summary><b>Four editing modes</b> (<code>Ctrl+1</code> to <code>Ctrl+4</code>)</summary>
 
-## Rendering speed
+- **Preview**: shows just the diagram, large
+- **Split**: code on the left, preview on the right. Clicking the diagram jumps to the corresponding line
+- **Code**: an editor with completion and snippet insertion
+- **Direct edit**: edit by clicking and dragging while looking at the preview
+
+</details>
+
+<details>
+<summary><b>Direct editing</b> (class, object, and sequence diagrams)</summary>
+
+- Add elements, rename them (double-click / F2), delete them (Delete)
+- Relations and messages: pick a tool, then drag between elements
+- Class diagrams: hover a class to reveal connection points on its border; drag to another class to add a relation. Drag the ● handles at either end of a relation to reattach it
+- Sequence diagram groups (boxes): "Surround participants with a new group", drag participants in and out, double-click a title to rename
+- Packages: "Surround selected classes with a new package", drag classes in and out, change the kind (folder, frame, node, …) and color. Delete removes only the frame and keeps the classes inside
+- Edit kind, stereotype, color, members, multiplicity, arrows, and more in the inspector
+- Notes on the diagram too: attach one to the selected element in one click, double-click for multi-line editing (Shift+Enter for a new line)
+
+</details>
+
+<details>
+<summary><b>draw.io-like operation</b></summary>
+
+- Click to select, **Ctrl+click** for multiple selection, drag on empty space for **rubber-band selection**, Ctrl+A to select all
+- Change color/stereotype for multiple elements at once, or delete them together
+- **Drag & drop to reorder**: sequence participants (left/right) and messages (up/down), class members (up/down, or move to another class)
+
+</details>
+
+<details>
+<summary><b>Tabs and files</b></summary>
+
+- Multiple files in tabs (VS Code style), with per-tab undo history
+- Drag to reorder, middle-click / Ctrl+W to close, Ctrl+Tab to switch
+- Previously open files are restored
+
+</details>
+
+<details>
+<summary><b>Rendering speed</b></summary>
 
 Measured with PlantUML 1.2025.10 / Java 11 / Windows 11.
 
@@ -54,52 +141,38 @@ How it stays fast:
 - PlantUML runs resident in `-pipe` mode, so JVM startup is paid only once
 - JIT is limited to C1 (`-XX:TieredStopAtLevel=1`), which measured about 40% faster than with C2 for this workload
 - Representative diagrams are rendered right after launch to warm up the JIT
-- Instead of waiting a fixed time per input, "if a render is in progress, queue only the latest one" keeps render requests from piling up with no added latency
+- "If a render is in progress, queue only the latest one" keeps render requests from piling up with no added latency
 - Render results for identical source are cached (Undo/Redo and page switches are instant)
 - On a syntax error, the last good diagram stays on screen to prevent flicker
 - The default layout engine is the built-in Smetana (Graphviz starts an external process per render, which is slower)
 
-## Requirements
+</details>
+
+## Development
 
 | Purpose | What you need |
 | --- | --- |
-| Running | Java 11 or later (`java` via `JAVA_HOME` or `PATH`; the location can also be set in the settings screen) |
-| Development | Node.js 20+, Rust (stable), the Tauri 2 prerequisites (WebView2 / MSVC on Windows) |
-| Optional | Graphviz (used automatically if installed; not required) |
-
-## Development
+| Development | Node.js 20+, Rust (stable), Java 11+, the Tauri 2 prerequisites (WebView2 / MSVC on Windows) |
+| Optional | Graphviz (used automatically if installed) |
 
 ```sh
 npm install
 npm run app:dev     # fetches the PlantUML jar (SHA-256 verified) and starts tauri dev
-npm test            # unit tests for the parser, edit operations, and SVG mapping
 npm run dev         # develop the UI in a browser only (the dev server renders with the bundled jar)
+npm test            # unit tests for the parser, edit operations, and SVG mapping
+npm run typecheck
 npm run test:e2e    # E2E tests driving Edge (run while npm run dev is up)
 npm run test:system -- --url http://localhost:1420/   # system test (see below)
-npm run typecheck
 cd src-tauri && cargo test   # Rust-side tests (render process management)
+npm run app:build   # build an installer locally for checking behavior (no signing key needed)
 ```
 
-Build an installer locally (for checking behavior; no signing key needed):
+- `scripts/fetch-plantuml.mjs` fetches `src-tauri/resources/plantuml.jar` and verifies it against the official release SHA-256 (the jar is not in the repository)
+- The screenshots in this README and on the website are regenerated with `node e2e/screenshots.mjs` while `npm run dev` is running
+- Signed release installers are built by GitHub Actions when merging to `main` and published to [Releases](https://github.com/Rio-jp/Trellis/releases). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to bump versions and write changelog entries
 
-```sh
-npm run app:build
-```
-
-Distribution installers are built by GitHub Actions when merging to `main` (see "Releases and auto-update" below).
-
-`scripts/fetch-plantuml.mjs` fetches `src-tauri/resources/plantuml.jar` and verifies it against the official release SHA-256 (the jar is not included in the repository).
-
-## Releases and auto-update
-
-Merging to `main` makes GitHub Actions build the Windows installers and place them in a Release of
-[Rio-jp/Trellis](https://github.com/Rio-jp/Trellis/releases)
-(overwriting the release if the version is unchanged). When an installed app finds a newer version at startup, it shows the changes from
-[CHANGELOG.md](CHANGELOG.md) and updates in one click.
-
-How to bump versions, how to write changelog entries, and the required secrets are documented in the "リリースと更新のルール" section of [CLAUDE.md](CLAUDE.md) (Japanese).
-
-## System test
+<details>
+<summary><b>System test</b></summary>
 
 `e2e/system.mjs` operates **every item of the right-click menu, Delete, every option in the right panel, and every part in the palette** in the real UI, for every element (classes, members, relations, notes, participants, messages, fragments) of every sample diagram, and automatically checks each time that:
 
@@ -110,7 +183,10 @@ How to bump versions, how to write changelog entries, and the required secrets a
 Operations that are correct to fail under the PlantUML specification are registered in `EXPECTED_ERRORS` with their reasons.
 Native file dialogs, saving, and window-close confirmations are out of scope for automation.
 
-## Layout
+</details>
+
+<details>
+<summary><b>Layout and how direct editing works</b></summary>
 
 ```
 src/
@@ -138,14 +214,18 @@ src-tauri/
   src/lib.rs              Tauri commands (render, file I/O, etc.)
 ```
 
-### How direct editing works
-
 1. Parse the source line by line into a model (entities, relations, participants, messages)
 2. Map the model to PlantUML's SVG using its `data-qualified-name` / `data-entity-1/2(-uid)` / `data-participant-1/2` / `data-source-line` attributes (falling back from name → line number → order of appearance)
 3. GUI operations are converted into "replace / insert / delete lines" and applied to CodeMirror as transactions
 
 The source is the single source of truth, so even if you rewrite the code by hand, the GUI always follows.
 
+</details>
+
+## Contributing
+
+Bug reports, feature ideas, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and implementation rules.
+
 ## License
 
-MIT. The bundled PlantUML is the [MIT build](https://github.com/plantuml/plantuml) (plantuml-mit).
+[MIT](LICENSE). The bundled PlantUML is the [MIT build](https://github.com/plantuml/plantuml) (plantuml-mit).

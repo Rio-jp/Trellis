@@ -6,3 +6,12 @@ src-tauri/resources/plantuml.jar
 *.log
 .DS_Store
 release-assets/
+.claude/worktrees/
+
+# Secrets — never commit signing keys or credentials
+*.key
+*.pem
+*.pfx
+*.p12
+.env
+.env.*

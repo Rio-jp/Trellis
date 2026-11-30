@@ -1,7 +1,7 @@
 # 変更履歴
 
 各バージョンの節は、そのまま GitHub の Release ノートと、アプリの「更新のお知らせ」に表示されます。
-書き方のルールは [CLAUDE.md](CLAUDE.md) の「リリースと更新のルール」を参照してください。
+書き方のルールは [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) を参照してください。
 
 ## [0.2.0] - 2026-11-30
 

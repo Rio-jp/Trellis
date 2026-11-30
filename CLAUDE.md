@@ -24,7 +24,7 @@ PlantUML の GUI エディタ（Tauri 2 + React + TypeScript）。概要・構�
 
 手元の `npm run app:build` は自動更新用の署名をしない動作確認用ビルド（`src-tauri/tauri.local.conf.json`）。鍵のない PC でも作れる。配布物は CI だけが作る。
 
-このリポジトリは公開（OSS、MIT）。2026-11-30 に履歴を作り直して公開した（旧開発リポジトリは非公開の Rio-jp/Trellis-dev）。公式サイトは `gh-pages` ブランチで管理する（main にはサイトのファイルを置かない）。
+このリポジトリは公開（OSS、MIT）。2026-11-30 に公開した。過去の開発履歴をこのリポジトリへ持ち込まない（マージ・cherry-pick しない）。公式サイトは `gh-pages` ブランチで管理する（main にはサイトのファイルを置かない）。
 
 ### バージョンを上げるとき
 
@@ -58,11 +58,11 @@ PlantUML の GUI エディタ（Tauri 2 + React + TypeScript）。概要・構�
 | 名前 | 中身 |
 | --- | --- |
 | `TAURI_SIGNING_PRIVATE_KEY` | 更新ファイルの署名鍵。公開鍵は `tauri.conf.json` の `plugins.updater.pubkey` |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 署名鍵のパスワード。今の鍵はパスワードなしなので登録不要 |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 署名鍵のパスワード（鍵に設定している場合のみ） |
 | （リリース発行） | 配布先はこのリポジトリ自身なので、ワークフローの `GITHUB_TOKEN`（`contents: write`）で発行する。追加のトークンは不要 |
 
 - secrets は GitHub 側に登録済みなので、開発する PC ごとの設定は不要
-- 署名鍵の原本は `%USERPROFILE%\.tauri\trellis-updater.key`。**リポジトリに入れない・表示しない・ログに出さない**
+- 署名鍵の原本は管理者が手元で保管している。**リポジトリに入れない・表示しない・ログに出さない**
 - **署名鍵をなくす／作り直すと、配布済みのアプリは以後の更新を検証できず自動更新できなくなる**（手動で入れ直してもらうしかない）。鍵は安全な場所にバックアップしておく
 
 ### 確認方法

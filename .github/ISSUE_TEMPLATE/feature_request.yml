@@ -1,0 +1,20 @@
+name: Feature request / 機能の要望
+description: Suggest an idea / アイデアを提案する
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do? / やりたいこと
+      description: Describe the task or problem, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Trellis help? / どうなると嬉しいか
+  - type: textarea
+    id: source
+    attributes:
+      label: Example PlantUML / 例
+      render: plantuml

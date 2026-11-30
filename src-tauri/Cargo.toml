@@ -1,9 +1,12 @@
 [package]
 name = "trellis"
 version = "0.2.0"
-description = "Trellis - GUI editor for PlantUML"
+description = "A desktop editor for building PlantUML diagrams with clicks and drags"
 edition = "2021"
 license = "MIT"
+authors = ["Rio"]
+repository = "https://github.com/Rio-jp/Trellis"
+homepage = "https://rio-jp.github.io/Trellis/"
 
 [lib]
 name = "trellis_lib"
