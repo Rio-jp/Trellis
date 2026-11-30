@@ -4,6 +4,7 @@ import App from "./App";
 import { applyEdit, getText } from "./lib/editorBridge";
 import { useApp } from "./store";
 import "./styles.css";
+import "./styles-settings.css";
 
 if (import.meta.env.DEV) {
   // Hooks for the end-to-end tests (e2e/run.mjs). Not included in production builds.

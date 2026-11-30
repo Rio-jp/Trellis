@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)
 
-[公式サイト](https://rio-jp.github.io/Trellis/) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.ja.md) ・ [English](README.md)
+[公式サイト](https://rio-jp.github.io/Trellis/) ・ [▶ デモ動画](https://rio-jp.github.io/Trellis/video/demo-ja.mp4) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.ja.md) ・ [English](README.md)
 
 <img src="docs/images/ja/direct-edit.png" alt="クラス図を直接編集しているところ。中央の図でクラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる" width="900">
 
@@ -172,7 +172,7 @@ npm run app:build   # 動作確認用のインストーラーを手元で作る�
 ```
 
 - `scripts/fetch-plantuml.mjs` が `src-tauri/resources/plantuml.jar` を取得し、公式リリースの SHA-256 と照合します（jar はリポジトリに含めません）
-- README とサイトのスクリーンショットは、`npm run dev` を起動した状態で `node e2e/screenshots.mjs` を実行すると撮り直せます
+- スクリーンショット（`node e2e/screenshots.mjs`）とサイトのデモ動画（`node e2e/demo-video.mjs`、ffmpeg が必要）は、`npm run dev` を起動した状態で英語・日本語の両方を撮り直せます
 - 配布用のインストーラーとポータブル版は `main` へのマージで GitHub Actions が署名付きで作り、[Releases](https://github.com/Rio-jp/Trellis/releases) に置きます。バージョンの上げ方と更新履歴の書き方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください
 
 <details>

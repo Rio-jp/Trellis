@@ -102,8 +102,12 @@ export function CommitInput(props: {
   const { autoFocus, onAutoFocused } = props;
   useEffect(() => {
     if (!autoFocus) return;
-    ref.current?.focus();
-    ref.current?.select();
+    const el = ref.current;
+    el?.focus();
+    // Select on the next frame: when the field is reused for another element (e.g. a class was
+    // added while another one was selected) its new value is rendered after this effect runs,
+    // and replacing the value would drop a selection made now.
+    requestAnimationFrame(() => el?.select());
     onAutoFocused?.();
   }, [autoFocus, onAutoFocused]);
   const commit = () => {
