@@ -313,6 +313,26 @@
   .footer-in .links{margin-left:auto;display:flex;gap:22px}
   .footer-in a{color:var(--muted);text-decoration:none}
   @media (hover:hover){ .footer-in a:hover{color:var(--text)} }
+
+  /* ---------- screenshots ---------- */
+  .stage.stage-shot{max-width:1000px}
+  .stage-shot .stage-in{padding:0;background:none;overflow:hidden;border-radius:16px}
+  .stage-shot img, .shot img{width:100%;height:auto;display:block}
+  .shots{display:flex;flex-direction:column;gap:72px}
+  .shot{display:grid;grid-template-columns:5fr 7fr;gap:40px;align-items:center}
+  .shot:nth-child(even){grid-template-columns:7fr 5fr}
+  .shot:nth-child(even) .shot-text{order:2}
+  .shot-text h3{font-size:21px;font-weight:700;margin-bottom:10px;line-height:1.5}
+  .shot-text p{color:var(--muted);font-size:15px}
+  .shot-img{
+    background:linear-gradient(180deg, var(--surface-2), var(--surface));
+    border-radius:18px;padding:6px;box-shadow:var(--shadow-card);
+  }
+  .shot-img img{border-radius:12px}
+  @media (max-width:860px){
+    .shot, .shot:nth-child(even){grid-template-columns:1fr;gap:20px}
+    .shot:nth-child(even) .shot-text{order:0}
+  }
 </style>
 </head>
 <body>
@@ -325,6 +345,7 @@
     </a>
     <nav>
       <a href="#features">特長</a>
+      <a href="#screens">画面</a>
       <a href="#speed">描画速度</a>
       <a href="#download">ダウンロード</a>
       <a href="privacy.html">プライバシーポリシー</a>
@@ -354,68 +375,11 @@
     </div>
     <p class="hero-meta rise" style="--i:4">動作には <b>Java 11以降</b> が必要です ・ インストール後は<b>自動更新</b>に対応</p>
 
-    <div class="stage rise" style="--i:5" role="img" aria-label="クラス図を直接編集しているイメージ図">
+    <div class="stage stage-shot rise" style="--i:5">
       <div class="stage-in">
-        <svg viewBox="0 0 760 300" fill="none" aria-hidden="true">
-          <!-- relation lines (drawn) -->
-          <path class="dline" style="--i:0;--len:210" d="M252 84 H330" stroke="#34d399" stroke-width="2"/>
-          <path class="dline" style="--i:1;--len:190" d="M470 108 V168" stroke="#34d399" stroke-width="2"/>
-          <path class="dline" style="--i:2;--len:250" d="M330 232 H252" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="6 6"/>
-          <path class="dline" style="--i:3;--len:120" d="M540 84 H612" stroke="#34d399" stroke-width="2"/>
-          <!-- boxes -->
-          <g class="dbox" style="--i:0">
-            <rect x="92" y="52" width="160" height="86" rx="10" fill="#14301f" stroke="#34d399" stroke-width="1.6"/>
-            <text x="172" y="82" text-anchor="middle" fill="#e9f5ee" font-size="16" font-weight="700">注文</text>
-            <line x1="108" y1="94" x2="236" y2="94" stroke="#2b4a38" stroke-width="1.4"/>
-            <text x="110" y="116" fill="#9db8a8" font-size="12.5">+ 注文ID</text>
-            <text x="110" y="133" fill="#9db8a8" font-size="12.5">+ 合計金額</text>
-          </g>
-          <g class="dbox" style="--i:1">
-            <rect x="330" y="52" width="160" height="86" rx="10" fill="#14301f" stroke="#34d399" stroke-width="1.6"/>
-            <text x="410" y="82" text-anchor="middle" fill="#e9f5ee" font-size="16" font-weight="700">顧客</text>
-            <line x1="346" y1="94" x2="474" y2="94" stroke="#2b4a38" stroke-width="1.4"/>
-            <text x="348" y="116" fill="#9db8a8" font-size="12.5">+ 氏名</text>
-            <text x="348" y="133" fill="#9db8a8" font-size="12.5">+ 会員ランク</text>
-          </g>
-          <g class="dbox" style="--i:2">
-            <rect x="330" y="168" width="160" height="86" rx="10" fill="#14301f" stroke="#2dd4bf" stroke-width="1.6"/>
-            <text x="410" y="198" text-anchor="middle" fill="#e9f5ee" font-size="16" font-weight="700">注文明細</text>
-            <line x1="346" y1="210" x2="474" y2="210" stroke="#2b4a38" stroke-width="1.4"/>
-            <text x="348" y="232" fill="#9db8a8" font-size="12.5">+ 商品名</text>
-            <text x="348" y="249" fill="#9db8a8" font-size="12.5">+ 数量</text>
-          </g>
-          <g class="dbox" style="--i:3">
-            <rect x="612" y="52" width="120" height="86" rx="10" fill="#14301f" stroke="#34d399" stroke-width="1.6"/>
-            <text x="672" y="82" text-anchor="middle" fill="#e9f5ee" font-size="16" font-weight="700">支払い</text>
-            <line x1="628" y1="94" x2="716" y2="94" stroke="#2b4a38" stroke-width="1.4"/>
-            <text x="630" y="116" fill="#9db8a8" font-size="12.5">+ 方法</text>
-            <text x="630" y="133" fill="#9db8a8" font-size="12.5">+ 状態</text>
-          </g>
-          <!-- multiplicity labels -->
-          <text class="dbox" style="--i:4" x="262" y="76" fill="#6ee7b7" font-size="12">1</text>
-          <text class="dbox" style="--i:4" x="306" y="76" fill="#6ee7b7" font-size="12">*</text>
-          <text class="dbox" style="--i:5" x="480" y="152" fill="#6ee7b7" font-size="12">*</text>
-          <!-- looping demo: highlight + new relation + inspector -->
-          <rect class="dhl" x="326" y="164" width="168" height="94" rx="12" fill="none" stroke="#6ee7b7" stroke-width="2.2" opacity="0"/>
-          <path class="dnew" d="M672 138 V254 H494" fill="none" stroke="#fbbf24" stroke-width="2"/>
-          <g class="dinsp">
-            <rect x="540" y="176" width="196" height="104" rx="10" fill="#0c1f16" stroke="#34d399" stroke-width="1.4"/>
-            <text x="556" y="202" fill="#e9f5ee" font-size="13" font-weight="700">インスペクタ</text>
-            <text x="556" y="226" fill="#9db8a8" font-size="12">種類：クラス</text>
-            <text x="556" y="246" fill="#9db8a8" font-size="12">色：</text>
-            <rect x="582" y="236" width="12" height="12" rx="3" fill="#34d399"/>
-            <rect x="600" y="236" width="12" height="12" rx="3" fill="#fbbf24"/>
-            <rect x="618" y="236" width="12" height="12" rx="3" fill="#60a5fa"/>
-            <text x="556" y="268" fill="#9db8a8" font-size="12">多重度：1..*</text>
-          </g>
-          <!-- drag cursor -->
-          <g class="dcursor">
-            <circle cx="252" cy="84" r="7" fill="rgba(52,211,153,.25)"/>
-            <circle cx="252" cy="84" r="3.2" fill="#34d399"/>
-          </g>
-        </svg>
-        <p class="stage-cap">クラス図・オブジェクト図・シーケンス図は、プレビューを見ながらそのまま直接編集できます</p>
+        <img src="images/direct-edit.png" width="2880" height="1800" alt="Trellis の画面。クラス図の「資料」クラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる">
       </div>
+      <p class="stage-cap">クラス図・オブジェクト図・シーケンス図は、プレビューを見ながらそのまま直接編集できます</p>
     </div>
 
     <div class="marquee rise" style="--i:6" aria-hidden="true">
@@ -475,6 +439,42 @@
         <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><path d="M8.6 14.9 11 9.4M20 20l-3.8-6.2"/></svg></div>
         <h3>見た目もGUIで調整</h3>
         <p>テーマ、レイアウト方向、線の形、手書き風、フォント、色などをパネルから調整できます。設定は skinparam としてソースに書き込まれるので、見た目も含めて再現性があります。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screens" style="padding-top:12px">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-tag">SCREENS</div>
+      <h2>実際の画面</h2>
+      <p>すべて Trellis の実際の画面です。</p>
+    </div>
+    <div class="shots">
+      <div class="shot reveal">
+        <div class="shot-text"><h3>右クリックで、その場で操作</h3><p>要素を右クリックすると「属性を追加」「ノートを付ける」「ここから関係を引く」「色」などが並びます。文法を調べなくても、やりたいことを選ぶだけです。</p></div>
+        <div class="shot-img"><img src="images/context-menu.png" width="2880" height="1800" loading="lazy" alt="クラスを右クリックしたメニュー。名前の変更、属性・操作の追加、ノート、関係、パッケージで囲む、背景色、削除"></div>
+      </div>
+      <div class="shot reveal">
+        <div class="shot-text"><h3>シーケンス図も、マウスで</h3><p>ツールを選んで参加者の間をドラッグするとメッセージを追加できます。参加者やメッセージはドラッグで並べ替えられ、loop や alt もワンクリックで囲めます。</p></div>
+        <div class="shot-img"><img src="images/sequence-edit.png" width="2880" height="1800" loading="lazy" alt="シーケンス図の直接編集。左に参加者・メッセージ・複合フラグメントのパレット、右に選択中のメッセージのプロパティ"></div>
+      </div>
+      <div class="shot reveal">
+        <div class="shot-text"><h3>コードと図を並べて</h3><p>左でコードを書くと右の図がすぐ更新されます。図をクリックすると該当する行へジャンプ。GUI で編集してもコードで編集しても、Undo/Redo は共通です。</p></div>
+        <div class="shot-img"><img src="images/split-view.png" width="2880" height="1800" loading="lazy" alt="左に PlantUML のコード、右に描画されたシーケンス図を並べた分割表示"></div>
+      </div>
+      <div class="shot reveal">
+        <div class="shot-text"><h3>30種類以上のサンプルから始める</h3><p>カテゴリ別のサンプルを選ぶと、その場で実際の図をプレビューできます。気に入ったものをひな形にして、新しいタブで作り始められます。</p></div>
+        <div class="shot-img"><img src="images/new-diagram.png" width="2880" height="1800" loading="lazy" alt="新しい図のダイアログ。カテゴリ別のサンプル一覧と、選んだサンプルの図のプレビュー"></div>
+      </div>
+      <div class="shot reveal">
+        <div class="shot-text"><h3>見た目もパネルで調整</h3><p>テーマ、レイアウト方向、線の形、手書き風、色、フォントなどをパネルから変えられます。設定は skinparam としてソースに書き込まれます。</p></div>
+        <div class="shot-img"><img src="images/style-panel.png" width="2880" height="1800" loading="lazy" alt="スタイルパネル。テーマ、レイアウト方向、線の形、手書き風、背景色、フォントなど"></div>
+      </div>
+      <div class="shot reveal">
+        <div class="shot-text"><h3>PlantUML のすべての図に対応</h3><p>アクティビティ図、状態遷移図、コンポーネント図、ER 図、ガントチャート、マインドマップなども表示・編集できます。図の中の文字をクリックすると、対応するソース行へ移動します。</p></div>
+        <div class="shot-img"><img src="images/activity-preview.png" width="2880" height="1800" loading="lazy" alt="スイムレーンつきのアクティビティ図をプレビュー表示したところ"></div>
       </div>
     </div>
   </div>
