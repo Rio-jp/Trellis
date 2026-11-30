@@ -16,6 +16,21 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+/// Error messages the UI recognizes and shows translated (keep in sync with the frontend).
+pub const ERR_JAVA_NOT_FOUND: &str = "Java was not found.";
+pub const ERR_JAR_NOT_FOUND: &str = "The PlantUML engine (plantuml.jar) was not found.";
+
+/// Only accept `java.exe` / `javaw.exe` as a custom Java, so the setting cannot be used
+/// to start an arbitrary program.
+pub fn is_java_executable(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+    if cfg!(windows) {
+        name == "java.exe" || name == "javaw.exe"
+    } else {
+        name == "java"
+    }
+}
+
 const DELIMITER: &str = "TRELLIS_END_OF_DIAGRAM_7F3A";
 const RENDER_TIMEOUT: Duration = Duration::from_secs(45);
 
@@ -84,8 +99,8 @@ impl EngineProcess {
         }
         thread::sleep(Duration::from_millis(100));
         let mut msg = match status.and_then(|s| s.code()) {
-            Some(code) => format!("PlantUML プロセスが終了しました (終了コード {code})。"),
-            None => "PlantUML プロセスが応答しなくなりました。".to_string(),
+            Some(code) => format!("The PlantUML process exited (exit code {code})."),
+            None => "The PlantUML process stopped responding.".to_string(),
         };
         if let Ok(tail) = self.stderr_tail.lock() {
             if !tail.is_empty() {
@@ -139,7 +154,7 @@ impl Engine {
 
     fn find_java(&self) -> Option<PathBuf> {
         if let Some(p) = &self.java_override {
-            if p.exists() {
+            if is_java_executable(p) && p.is_file() {
                 return Some(p.clone());
             }
         }
@@ -165,14 +180,15 @@ impl Engine {
             .jar
             .clone()
             .filter(|p| p.exists())
-            .ok_or_else(|| "PlantUML エンジン (plantuml.jar) が見つかりません。".to_string())?;
-        let java = self.find_java().ok_or_else(|| {
-            "Java が見つかりません。Java 11 以降をインストールするか、設定で java の場所を指定してください。"
-                .to_string()
-        })?;
+            .ok_or_else(|| ERR_JAR_NOT_FOUND.to_string())?;
+        let java = self.find_java().ok_or_else(|| ERR_JAVA_NOT_FOUND.to_string())?;
 
         let mut cmd = Command::new(&java);
         cmd.arg("-Djava.awt.headless=true")
+            // Diagrams may come from untrusted files that are rendered as soon as they are
+            // opened: forbid !include of local files / URLs, %getenv and other access outside
+            // the bundled standard library.
+            .arg("-DPLANTUML_SECURITY_PROFILE=SANDBOX")
             .arg("-Dfile.encoding=UTF-8")
             .arg("-XX:+UseSerialGC")
             .arg("-XX:TieredStopAtLevel=1")
@@ -198,10 +214,10 @@ impl Engine {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
 
-        let mut child = cmd.spawn().map_err(|e| format!("PlantUML の起動に失敗しました: {e}"))?;
-        let stdin = child.stdin.take().ok_or("stdin を取得できません")?;
-        let stdout = child.stdout.take().ok_or("stdout を取得できません")?;
-        let stderr = child.stderr.take().ok_or("stderr を取得できません")?;
+        let mut child = cmd.spawn().map_err(|e| format!("Failed to start PlantUML: {e}"))?;
+        let stdin = child.stdin.take().ok_or("cannot open the stdin of PlantUML")?;
+        let stdout = child.stdout.take().ok_or("cannot open the stdout of PlantUML")?;
+        let stderr = child.stderr.take().ok_or("cannot open the stderr of PlantUML")?;
 
         let (tx, rx) = mpsc::channel::<String>();
         thread::spawn(move || {
@@ -408,6 +424,15 @@ pub fn find_graphviz() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_java_must_be_java() {
+        assert!(is_java_executable(Path::new("C:/jdk/bin/java.exe")));
+        assert!(is_java_executable(Path::new("C:/jdk/bin/JAVAW.EXE")));
+        assert!(!is_java_executable(Path::new("C:/tmp/evil.exe")));
+        assert!(!is_java_executable(Path::new("C:/tmp/java.exe.bat")));
+        assert!(!is_java_executable(Path::new("C:/tmp/java")));
+    }
 
     #[test]
     fn injects_smetana_after_start() {

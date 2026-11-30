@@ -26,7 +26,11 @@ function requireTauri() {
 export async function renderPlantUml(source: string, layout: LayoutEngine): Promise<RenderResult> {
   if (!isTauri && import.meta.env.DEV) {
     // `npm run dev` in a browser: rendered by the Vite dev-server plugin (scripts/dev-render-plugin.mjs).
-    const res = await fetch("/__trellis/render", { method: "POST", body: JSON.stringify({ source, layout }) });
+    const res = await fetch("/__trellis/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Trellis": "1" },
+      body: JSON.stringify({ source, layout }),
+    });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }

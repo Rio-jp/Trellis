@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findBlocks } from "./blocks";
 import { parseClassModel } from "./classModel";
 import { parseSequenceModel } from "./sequenceModel";
-import { buildHitMap, hitTest, sanitizeSvg, selectionKey } from "./svgMap";
+import { buildHitMap, hitTest, isSafeSvgReference, sanitizeSvg, selectionKey } from "./svgMap";
 
 function svgOf(markup: string): SVGSVGElement {
   const el = sanitizeSvg(markup)!;
@@ -184,5 +184,44 @@ end
     expect(altEls.map((e) => e.tagName.toLowerCase())).toEqual(["path", "rect", "text", "text", "line", "text"]);
     // Messages are still messages.
     expect(map.byKey.has("message:3")).toBe(true);
+  });
+});
+
+describe("sanitizeSvg", () => {
+  const NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
+
+  it("removes scripts, event handlers and animation elements", () => {
+    const el = sanitizeSvg(
+      `<svg ${NS}><script>alert(1)</script><g onclick="alert(1)"><text>A</text></g>` +
+        `<a href="#x"><set attributeName="href" to="javascript:alert(1)"/><animate attributeName="href" values="https://evil"/></a>` +
+        `<foreignObject><div>x</div></foreignObject></svg>`,
+    )!;
+    expect(el.querySelector("script, set, animate, foreignObject")).toBeNull();
+    expect(el.querySelector("g")!.hasAttribute("onclick")).toBe(false);
+    expect(el.textContent).toContain("A");
+  });
+
+  it("keeps diagram links visible but not navigable", () => {
+    const el = sanitizeSvg(
+      `<svg ${NS}><a href="https://example.com" xlink:href="https://example.com" target="_top"><text>Docs</text></a>` +
+        `<a href="javascript:alert(1)"><text>X</text></a><use href="#shape"/></svg>`,
+    )!;
+    const links = el.querySelectorAll("a");
+    expect(links).toHaveLength(2);
+    for (const a of links) {
+      expect(a.getAttribute("href")).toBeNull();
+      expect(a.getAttributeNS("http://www.w3.org/1999/xlink", "href")).toBeNull();
+      expect(a.hasAttribute("target")).toBe(false);
+    }
+    expect(el.textContent).toContain("Docs");
+    expect(el.querySelector("use")!.getAttribute("href")).toBe("#shape");
+  });
+
+  it("allows only inline raster images", () => {
+    expect(isSafeSvgReference("image", "data:image/png;base64,AAAA")).toBe(true);
+    expect(isSafeSvgReference("image", "https://example.com/a.png")).toBe(false);
+    expect(isSafeSvgReference("image", "data:image/svg+xml;base64,AAAA")).toBe(false);
+    expect(isSafeSvgReference("a", "data:image/png;base64,AAAA")).toBe(false);
+    expect(isSafeSvgReference("a", "  #frag")).toBe(true);
   });
 });

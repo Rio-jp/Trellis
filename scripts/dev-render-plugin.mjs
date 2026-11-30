@@ -15,8 +15,8 @@ export function devRenderPlugin(root) {
 
   function ensure() {
     if (proc && proc.exitCode === null) return proc;
-    if (!existsSync(jar)) throw new Error("plantuml.jar がありません。npm run fetch:plantuml を実行してください。");
-    proc = spawn("java", ["-Djava.awt.headless=true", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-jar", jar, "-pipe", "-tsvg", "-charset", "UTF-8", "-pipenostderr", "-pipedelimitor", DELIM]);
+    if (!existsSync(jar)) throw new Error("plantuml.jar is missing. Run `npm run fetch:plantuml`.");
+    proc = spawn("java", ["-Djava.awt.headless=true", "-DPLANTUML_SECURITY_PROFILE=SANDBOX", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-jar", jar, "-pipe", "-tsvg", "-charset", "UTF-8", "-pipenostderr", "-pipedelimitor", DELIM]);
     proc.stdout.setEncoding("utf8");
     proc.stdout.on("data", (d) => {
       buf += d;
@@ -80,6 +80,16 @@ export function devRenderPlugin(root) {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use("/__trellis/render", (req, res) => {
+        // Only the app itself may render: other web pages open in the browser must not be
+        // able to drive the local PlantUML process. A custom header cannot be sent
+        // cross-origin without a CORS preflight, which this server never approves.
+        const origin = req.headers.origin;
+        const sameOrigin = !origin || origin === `http://${req.headers.host}`;
+        if (req.method !== "POST" || req.headers["x-trellis"] !== "1" || !sameOrigin) {
+          res.statusCode = 403;
+          res.end("forbidden");
+          return;
+        }
         let body = "";
         req.setEncoding("utf8");
         req.on("data", (c) => (body += c));

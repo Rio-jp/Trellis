@@ -63,13 +63,34 @@ fn read_text_file(path: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(bytes).into_owned())
 }
 
+/// Extensions the app may write as text (diagram sources and SVG export). Writing is
+/// limited so that the webview can never drop an executable or script onto the disk.
+const TEXT_EXTENSIONS: &[&str] = &["puml", "plantuml", "pu", "iuml", "wsd", "txt", "md", "svg"];
+/// Extensions the app may write as binary (PNG export).
+const BINARY_EXTENSIONS: &[&str] = &["png"];
+
+fn check_writable(path: &str, allowed: &[&str]) -> Result<(), String> {
+    let ext = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase());
+    match ext {
+        Some(e) if allowed.contains(&e.as_str()) => Ok(()),
+        // A file without an extension is not executable on Windows.
+        None if allowed == TEXT_EXTENSIONS => Ok(()),
+        _ => Err(format!("{path}: saving files of this type is not allowed")),
+    }
+}
+
 #[tauri::command]
 fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    check_writable(&path, TEXT_EXTENSIONS)?;
     std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
 }
 
 #[tauri::command]
 fn write_base64_file(path: String, data: String) -> Result<(), String> {
+    check_writable(&path, BINARY_EXTENSIONS)?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data.as_bytes())
         .map_err(|e| e.to_string())?;
@@ -109,8 +130,22 @@ fn simplify_path(path: PathBuf) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::simplify_path;
+    use super::{check_writable, simplify_path, BINARY_EXTENSIONS, TEXT_EXTENSIONS};
     use std::path::PathBuf;
+
+    #[test]
+    fn only_document_types_are_writable() {
+        assert!(check_writable("C:/a/diagram.puml", TEXT_EXTENSIONS).is_ok());
+        assert!(check_writable("C:/a/DIAGRAM.PUML", TEXT_EXTENSIONS).is_ok());
+        assert!(check_writable("C:/a/export.svg", TEXT_EXTENSIONS).is_ok());
+        assert!(check_writable("C:/a/noext", TEXT_EXTENSIONS).is_ok());
+        assert!(check_writable("C:/a/run.bat", TEXT_EXTENSIONS).is_err());
+        assert!(check_writable("C:/a/java.exe", TEXT_EXTENSIONS).is_err());
+        assert!(check_writable("C:/a/script.ps1", TEXT_EXTENSIONS).is_err());
+        assert!(check_writable("C:/a/image.png", BINARY_EXTENSIONS).is_ok());
+        assert!(check_writable("C:/a/java.exe", BINARY_EXTENSIONS).is_err());
+        assert!(check_writable("C:/a/noext", BINARY_EXTENSIONS).is_err());
+    }
 
     #[test]
     fn strips_verbatim_prefix() {
