@@ -1,0 +1,194 @@
+/**
+ * Sequence-diagram canvas interactions:
+ *  - drawing a message inserts it at the height where it was drawn,
+ *  - moving a message previews it as a provisional arrow between its participants,
+ *  - the ends of a message carry ● handles that re-attach it to another participant.
+ */
+import { commit } from "../lib/actions";
+import type { Selection } from "../lib/plantuml/lineEdits";
+import { addMessageAt, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
+import type { Message, SequenceModel } from "../lib/plantuml/sequenceModel";
+import type { ConnectSpec, DragSpec, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
+
+interface ArrowGeom {
+  fromX: number;
+  toX: number;
+  y1: number;
+  y2: number;
+  self: boolean;
+}
+
+/** Horizontal center of a participant's lifeline (its header box). */
+function lifelineX(ctx: PreviewCtx, id: string): number | null {
+  const rects = ctx.rectsOf(`participant:${id}`);
+  if (!rects.length) return null;
+  const head = [...rects].sort((a, b) => a.y - b.y)[0];
+  return head.x + head.w / 2;
+}
+
+function lifelines(ctx: PreviewCtx, model: SequenceModel): Array<{ id: string; x: number }> {
+  return model.participants.map((p) => ({ id: p.id, x: lifelineX(ctx, p.id) })).filter((l): l is { id: string; x: number } => l.x !== null);
+}
+
+/** Participant whose lifeline is closest to x. */
+function nearestParticipant(ctx: PreviewCtx, model: SequenceModel, x: number): { id: string; x: number } | null {
+  let best: { id: string; x: number } | null = null;
+  for (const l of lifelines(ctx, model)) if (!best || Math.abs(l.x - x) < Math.abs(best.x - x)) best = l;
+  return best;
+}
+
+/** Geometry of a drawn message arrow (canvas coordinates). */
+function arrowGeom(ctx: PreviewCtx, m: Message): ArrowGeom | null {
+  const g = ctx.elsOf(`message:${m.line}`)[0];
+  if (!g) return null;
+  const lines = Array.from(g.querySelectorAll("line"));
+  if (!lines.length) return null;
+  if (lines.length === 1) {
+    const r = ctx.rectOf(lines[0]);
+    const y = r.y + r.h / 2;
+    const head = g.querySelector("polygon");
+    const hr = head ? ctx.rectOf(head) : null;
+    const headRight = !hr || Math.abs(hr.x + hr.w / 2 - (r.x + r.w)) < Math.abs(hr.x + hr.w / 2 - r.x);
+    return headRight ? { fromX: r.x, toX: r.x + r.w, y1: y, y2: y, self: false } : { fromX: r.x + r.w, toX: r.x, y1: y, y2: y, self: false };
+  }
+  // Self message: drawn as a loop of three segments.
+  const rs = lines.map((l) => ctx.rectOf(l));
+  const left = Math.min(...rs.map((r) => r.x));
+  const top = Math.min(...rs.map((r) => r.y));
+  const bottom = Math.max(...rs.map((r) => r.y + r.h));
+  return { fromX: left, toX: left, y1: top, y2: bottom, self: true };
+}
+
+function arrowYs(ctx: PreviewCtx, msgs: Message[]): Array<{ m: Message; y: number }> {
+  return msgs
+    .map((m) => {
+      const g = arrowGeom(ctx, m);
+      return g ? { m, y: (g.y1 + g.y2) / 2 } : null;
+    })
+    .filter((x): x is { m: Message; y: number } => !!x);
+}
+
+/** Y where a slot sits visually (for the provisional arrow). */
+function slotY(ys: number[], slot: MessageSlot, fallback: number): number {
+  if (!ys.length) return fallback;
+  if (slot.index === 0) return ys[0] - 16;
+  if (slot.index >= ys.length) return ys[ys.length - 1] + 18;
+  const prev = ys[slot.index - 1];
+  const next = ys[slot.index];
+  return slot.before ? next - Math.min(12, (next - prev) / 3) : prev + Math.min(12, (next - prev) / 3);
+}
+
+const isDashed = (arrow: string) => /--/.test(arrow.replace(/\[[^\]]*\]/g, ""));
+const displayOf = (model: SequenceModel, id: string) => model.participants.find((p) => p.id === id)?.display ?? id;
+
+function provisional(model: SequenceModel, fromId: string, toId: string, x1: number, x2: number, y: number, arrow: string, label: string): DropIndicator {
+  const self = fromId === toId;
+  return {
+    kind: "arrow",
+    x1,
+    y1: y,
+    x2: self ? x1 : x2,
+    y2: y,
+    self,
+    dashed: isDashed(arrow),
+    label: label || `${displayOf(model, fromId)} → ${displayOf(model, toId)}`,
+  };
+}
+
+/** Draw a new message from a lifeline: inserted at the height where the drag started. */
+export function sequenceConnect(model: SequenceModel, lines: string[], arrow: string): ConnectSpec {
+  return {
+    accepts: (s: Selection) => s.type === "participant",
+    preview: (from, start, p, ctx) => {
+      if (from.type !== "participant") return null;
+      const x1 = lifelineX(ctx, from.id);
+      const target = nearestParticipant(ctx, model, p.x);
+      if (x1 === null || !target) return null;
+      return provisional(model, from.id, target.id, x1, target.x, start.y, arrow, "");
+    },
+    onConnect: (from, _to, start, end, ctx) => {
+      if (from.type !== "participant") return;
+      const target = nearestParticipant(ctx, model, end.x);
+      if (!target) return;
+      const slot = slotFromY(
+        arrowYs(ctx, model.messages).map((x) => x.y),
+        start.y,
+      );
+      commit(addMessageAt(model, from.id, target.id, arrow, slot, lines));
+    },
+  };
+}
+
+/** Moving a message: a provisional arrow between its own participants shows where it lands. */
+export function sequenceMessageDrag(model: SequenceModel, lines: string[]): Pick<DragSpec, "preview" | "drop"> {
+  const prepare = (line: number, y: number, ctx: PreviewCtx) => {
+    const m = model.messages.find((x) => x.line === line);
+    if (!m) return null;
+    const geom = arrowGeom(ctx, m);
+    const ys = arrowYs(
+      ctx,
+      model.messages.filter((x) => x !== m),
+    ).map((x) => x.y);
+    const slot = slotFromY(ys, y);
+    return { m, geom, ys, slot };
+  };
+  return {
+    preview: (s, p, ctx) => {
+      if (s.type !== "message") return null;
+      const r = prepare(s.line, p.y, ctx);
+      if (!r?.geom) return null;
+      const y = slotY(r.ys, r.slot, p.y);
+      if (r.m.kind === "return") return { kind: "arrow", x1: r.geom.fromX, y1: y, x2: r.geom.toX, y2: y, dashed: true, label: `return ${r.m.label}` };
+      return provisional(model, r.m.from, r.m.to, r.geom.fromX, r.geom.toX, y, r.m.arrow, r.m.label);
+    },
+    drop: (s, p, ctx) => {
+      if (s.type !== "message") return;
+      const r = prepare(s.line, p.y, ctx);
+      if (r) commit(moveMessageToSlot(model, lines, r.m, r.slot));
+    },
+  };
+}
+
+/** ● handles on both ends of a message: drag sideways to re-attach. */
+export function sequenceHandles(model: SequenceModel): HandleSpec {
+  const special = (id: string) => id === "[" || id === "]" || id === "?";
+  const find = (s: Selection) => (s.type === "message" ? model.messages.find((x) => x.line === s.line && x.kind === "message") : undefined);
+  return {
+    handlesFor: (s, ctx): Handle[] => {
+      const m = find(s);
+      if (!m || special(m.from) || special(m.to)) return [];
+      const g = arrowGeom(ctx, m);
+      if (!g) return [];
+      return [
+        { id: "from", x: g.fromX, y: g.y1, title: "ドラッグして送信元を変更" },
+        { id: "to", x: g.toX, y: g.y2, title: "ドラッグして送信先を変更" },
+      ];
+    },
+    preview: (s, handle, p, ctx) => {
+      const m = find(s);
+      const g = m && arrowGeom(ctx, m);
+      const target = nearestParticipant(ctx, model, p.x);
+      if (!m || !g || !target) return null;
+      const from = handle === "from" ? target.id : m.from;
+      const to = handle === "to" ? target.id : m.to;
+      const fromX = handle === "from" ? target.x : lifelineX(ctx, m.from) ?? g.fromX;
+      const toX = handle === "to" ? target.x : lifelineX(ctx, m.to) ?? g.toX;
+      return provisional(model, from, to, fromX, toX, g.self ? g.y1 : g.y1, m.arrow, `${displayOf(model, from)} → ${displayOf(model, to)}`);
+    },
+    drop: (s, handle, p, ctx) => {
+      const m = find(s);
+      const target = nearestParticipant(ctx, model, p.x);
+      if (!m || !target) return;
+      const patch = handle === "from" ? { from: target.id } : { to: target.id };
+      if ((handle === "from" ? m.from : m.to) !== target.id) commit(updateMessage(m, patch));
+    },
+  };
+}
+
+/** Slot among all messages at canvas height y (e.g. where the user right-clicked). */
+export function messageSlotAt(model: SequenceModel, ctx: PreviewCtx, y: number): MessageSlot {
+  return slotFromY(
+    arrowYs(ctx, model.messages).map((x) => x.y),
+    y,
+  );
+}
