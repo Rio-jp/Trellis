@@ -361,6 +361,10 @@
   .stage.stage-shot{max-width:1000px}
   .stage-shot .stage-in{padding:0;background:none;overflow:hidden;border-radius:16px}
   .stage-shot img, .shot img{width:100%;height:auto;display:block}
+  .stage-shot video{width:100%;height:auto;display:block;aspect-ratio:1440/900;background:#0a1a11}
+  .video-toggle{position:absolute;right:14px;bottom:14px;display:flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;
+    background:rgba(8,19,13,.72);color:#e9f5ee;font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+  .video-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .shots{display:flex;flex-direction:column;gap:72px}
   .shot{display:grid;grid-template-columns:5fr 7fr;gap:40px;align-items:center}
   .shot:nth-child(even){grid-template-columns:7fr 5fr}
@@ -425,9 +429,11 @@
 
     <div class="stage stage-shot rise" style="--i:5">
       <div class="stage-in">
-        <img src="images/en/direct-edit.png" width="2880" height="1800" alt="The Trellis editor. A class is selected in a class diagram, and the panel on the right edits its name, type, color, and members.">
+        <video src="video/demo-en.mp4" poster="video/demo-en-poster.jpg" width="1440" height="900" autoplay muted loop playsinline preload="auto"
+          aria-label="Demo: adding a class from the palette, drawing a relationship by dragging, coloring it from the right-click menu, editing the PlantUML code in split view, and adding a message to a sequence diagram."></video>
+        <button type="button" class="video-toggle">❚❚ Pause</button>
       </div>
-      <p class="stage-cap">Edit class, object, and sequence diagrams right on the live preview</p>
+      <p class="stage-cap">A 45-second tour — everything happens in the real app, and every change is plain PlantUML</p>
     </div>
 
     <div class="marquee rise" style="--i:6" aria-hidden="true">
@@ -647,6 +653,18 @@
         }
       })
       .catch(function(){ /* keep fallback links */ });
+  })();
+</script>
+
+<script>
+  // Hero demo video: autoplay muted (paused for people who prefer reduced motion), with a play/pause button.
+  (function(){
+    var v = document.querySelector('.stage-shot video'), b = document.querySelector('.video-toggle');
+    if(!v || !b) return;
+    var label = function(){ b.textContent = v.paused ? '▶ Play' : '❚❚ Pause'; };
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ v.removeAttribute('autoplay'); v.pause(); }
+    b.addEventListener('click', function(){ v.paused ? v.play() : v.pause(); });
+    v.addEventListener('play', label); v.addEventListener('pause', label); label();
   })();
 </script>
 </body>

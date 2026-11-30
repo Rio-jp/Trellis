@@ -353,6 +353,10 @@
   .stage.stage-shot{max-width:1000px}
   .stage-shot .stage-in{padding:0;background:none;overflow:hidden;border-radius:16px}
   .stage-shot img, .shot img{width:100%;height:auto;display:block}
+  .stage-shot video{width:100%;height:auto;display:block;aspect-ratio:1440/900;background:#0a1a11}
+  .video-toggle{position:absolute;right:14px;bottom:14px;display:flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;
+    background:rgba(8,19,13,.72);color:#e9f5ee;font-family:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+  .video-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .shots{display:flex;flex-direction:column;gap:72px}
   .shot{display:grid;grid-template-columns:5fr 7fr;gap:40px;align-items:center}
   .shot:nth-child(even){grid-template-columns:7fr 5fr}
@@ -417,9 +421,11 @@
 
     <div class="stage stage-shot rise" style="--i:5">
       <div class="stage-in">
-        <img src="../images/ja/direct-edit.png" width="2880" height="1800" alt="Trellis の画面。クラス図の「資料」クラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる">
+        <video src="../video/demo-ja.mp4" poster="../video/demo-ja-poster.jpg" width="1440" height="900" autoplay muted loop playsinline preload="auto"
+          aria-label="操作のデモ: パレットからクラスを追加し、ドラッグで関係を引き、右クリックで色を付け、分割表示で PlantUML のコードを書き、シーケンス図にメッセージを追加する様子"></video>
+        <button type="button" class="video-toggle">❚❚ 一時停止</button>
       </div>
-      <p class="stage-cap">クラス図・オブジェクト図・シーケンス図は、プレビューを見ながらそのまま直接編集できます</p>
+      <p class="stage-cap">45 秒で操作を紹介。すべて実際のアプリの画面で、操作はそのまま PlantUML のコードになります</p>
     </div>
 
     <div class="marquee rise" style="--i:6" aria-hidden="true">
@@ -639,6 +645,18 @@
         }
       })
       .catch(function(){ /* keep fallback links */ });
+  })();
+</script>
+
+<script>
+  // Hero demo video: autoplay muted (paused for people who prefer reduced motion), with a play/pause button.
+  (function(){
+    var v = document.querySelector('.stage-shot video'), b = document.querySelector('.video-toggle');
+    if(!v || !b) return;
+    var label = function(){ b.textContent = v.paused ? '▶ 再生' : '❚❚ 一時停止'; };
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ v.removeAttribute('autoplay'); v.pause(); }
+    b.addEventListener('click', function(){ v.paused ? v.play() : v.pause(); });
+    v.addEventListener('play', label); v.addEventListener('pause', label); label();
   })();
 </script>
 </body>
