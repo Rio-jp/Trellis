@@ -16,13 +16,14 @@ PlantUML の GUI エディタ（Tauri 2 + React + TypeScript）。概要・構�
 ### 仕組み
 
 1. `main` に push（マージ）されると [.github/workflows/release.yml](.github/workflows/release.yml) が動く
-2. バージョン・CHANGELOG の検査 → テスト → Windows インストーラー（NSIS / MSI）を署名付きでビルド
-3. このリポジトリ **`Rio-jp/Trellis`** の Release `v<バージョン>` に、インストーラーと `latest.json` を置く
+2. バージョン・CHANGELOG の検査 → テスト → 同梱する Java（jlink、`scripts/build-jre.mjs`）と `THIRD_PARTY_NOTICES.md` を作る → Windows インストーラー（NSIS / MSI）を署名付きでビルド（`src-tauri/tauri.bundle.conf.json` で Java などを同梱）→ ポータブル版 zip（`scripts/portable-zip.mjs`）
+3. このリポジトリ **`Rio-jp/Trellis`** の Release `v<バージョン>` に、インストーラー・ポータブル版・`latest.json` を置く
    - 新しいバージョン → 新しい Release を作る
    - 同じバージョン → 既存の Release を上書き（ノート・インストーラー・`latest.json`）
 4. インストール済みのアプリは起動 3 秒後に `latest.json` を確認し、**バージョンが新しければ**更新内容を表示して「今すぐ更新して再起動」でワンクリック更新する
+   - ポータブル版（exe の隣に `trellis.portable` がある）は自動更新できないので、ダウンロードページを開く。設定などは exe の隣の `data/` に保存する
 
-手元の `npm run app:build` は自動更新用の署名をしない動作確認用ビルド（`src-tauri/tauri.local.conf.json`）。鍵のない PC でも作れる。配布物は CI だけが作る。
+利用者は Java 不要（同梱の Java を優先し、設定で PC の Java も選べる）。手元の `npm run app:build` は自動更新用の署名をしない動作確認用ビルド（`src-tauri/tauri.local.conf.json`）で、JDK 21 が必要（Java を jlink で作るため）。配布物は CI だけが作る。
 
 このリポジトリは公開（OSS、MIT）。2026-11-30 に公開した。過去の開発履歴をこのリポジトリへ持ち込まない（マージ・cherry-pick しない）。公式サイトは `gh-pages` ブランチで管理する（main にはサイトのファイルを置かない）。
 
