@@ -7,13 +7,15 @@
 //   2. the page raised no JavaScript error
 //   3. Ctrl+Z restores the previous source exactly    (undo is reliable)
 //
-//   node e2e/system.mjs [--url http://localhost:1430/] [--limit 2]
+//   node e2e/system.mjs [--url http://localhost:1430/] [--limit 2] [--lang ja|en]
 import puppeteer from "puppeteer-core";
 import { existsSync } from "node:fs";
 
 const arg = (name, def) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : def);
 const BASE = arg("--url", process.env.TRELLIS_URL ?? "http://localhost:1420/");
 const PER_KIND = Number(arg("--limit", "2"));
+// UI language (labels below are matched per language).
+const LANG = arg("--lang", "ja") === "en" ? "en" : "ja";
 const TEMPLATES = ["class", "class-pattern", "class-domain", "object", "sequence", "sequence-advanced"];
 const EDGE = [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -26,7 +28,7 @@ const page = await browser.newPage();
 const pageErrors = [];
 page.on("pageerror", (e) => pageErrors.push(e.message));
 page.on("dialog", (d) => d.accept());
-await page.goto(`${BASE}?mode=visual`, { waitUntil: "networkidle0" });
+await page.goto(`${BASE}?mode=visual&lang=${LANG}`, { waitUntil: "networkidle0" });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const text = () => page.evaluate(() => window.__trellis.getText());
@@ -136,15 +138,20 @@ const targets = () =>
     return out;
   }, PER_KIND);
 
+const TEMPLATE_LABELS = {
+  ja: { class: "クラス図", "class-pattern": "クラス図 (デザインパターン)", "class-domain": "クラス図 (ドメインモデル)", object: "オブジェクト図", sequence: "シーケンス図", "sequence-advanced": "シーケンス図 (応用)" },
+  en: { class: "Class diagram", "class-pattern": "Class diagram (design pattern)", "class-domain": "Class diagram (domain model)", object: "Object diagram", sequence: "Sequence diagram", "sequence-advanced": "Sequence diagram (advanced)" },
+};
+
 async function openTemplate(id) {
   await page.click(".tab-new");
   await page.waitForSelector(".template-card");
   const idx = await page.$$eval(
     ".template-card",
-    (els, tid) => {
-      const labels = { class: "クラス図", "class-pattern": "クラス図 (デザインパターン)", "class-domain": "クラス図 (ドメインモデル)", object: "オブジェクト図", sequence: "シーケンス図", "sequence-advanced": "シーケンス図 (応用)" };
+    (els, labels, tid) => {
       return els.findIndex((e) => e.querySelector(".template-label")?.textContent === labels[tid]);
     },
+    TEMPLATE_LABELS[LANG],
     id,
   );
   const cards = await page.$$(".template-card");
@@ -178,7 +185,7 @@ for (const id of TEMPLATES) {
       continue;
     }
     for (let i = 0; i < items.length; i++) {
-      if (/コードで表示/.test(items[i])) continue;
+      if (/コードで表示|^Show in code$/.test(items[i])) continue;
       await verify(`${id} ${t.kind} 「${items[i]}」`, async () => {
         await page.mouse.click(t.x, t.y, { button: "right" });
         await page.waitForSelector(".context-menu", { timeout: 2000 });
@@ -220,7 +227,7 @@ for (const id of TEMPLATES) {
   // 2) Every palette part (tools excluded).
   const parts = await page.$$eval(".palette .palette-item", (els) => els.map((e) => e.getAttribute("title") ?? ""));
   for (let i = 0; i < parts.length; i++) {
-    if (!/を追加$/.test(parts[i])) continue;
+    if (!/を追加$|^Add /.test(parts[i])) continue;
     await verify(`${id} palette ${parts[i]}`, async () => {
       const all = await page.$$(".palette .palette-item");
       await all[i].click();
