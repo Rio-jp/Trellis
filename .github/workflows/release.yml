@@ -30,9 +30,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -44,6 +44,12 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
+
+      # JDK used only to build the reduced Java runtime bundled with the app (jlink).
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
       - name: Check secrets
         shell: bash
@@ -65,8 +71,14 @@ jobs:
       - name: Fetch PlantUML
         run: npm run fetch:plantuml
 
+      - name: Build the bundled Java runtime
+        run: node scripts/build-jre.mjs --force
+
+      - name: Third-party notices
+        run: node scripts/third-party-notices.mjs
+
       - name: Build installers
-        run: npx tauri build
+        run: npx tauri build --config src-tauri/tauri.bundle.conf.json
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -74,10 +86,13 @@ jobs:
       - name: Release notes and update manifest
         shell: bash
         run: |
-          node scripts/version.mjs notes > notes.md
+          # In-app update notes (Japanese + "### English" + English) and GitHub release notes.
+          node scripts/version.mjs notes --format update > notes.md
+          node scripts/version.mjs notes --format release > release-body.md
           node scripts/updater-manifest.mjs --repo "$RELEASES_REPO" --notes notes.md --out release-assets
-          printf '\n\n---\nビルド元: %s@%s\n' "$GITHUB_REPOSITORY" "${GITHUB_SHA::7}" > footer.md
-          cat notes.md footer.md > release-notes.md
+          node scripts/portable-zip.mjs --out release-assets
+          printf '\n\n---\nBuilt from %s@%s\n' "$GITHUB_REPOSITORY" "${GITHUB_SHA::7}" > footer.md
+          cat release-body.md footer.md > release-notes.md
 
       - name: Publish (create, or overwrite the same version)
         shell: bash

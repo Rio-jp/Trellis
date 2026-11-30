@@ -22,6 +22,7 @@ import { blockInsertLine } from "../lib/plantuml/blocks";
 import { DIAGRAM_LABELS } from "../lib/plantuml/detect";
 import { snippetsFor } from "../lib/plantuml/snippets";
 import { paletteTypeFor } from "../lib/actions";
+import { useT } from "../lib/i18n";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { MODES, useApp, type Mode } from "../store";
 import { IconButton, Menu } from "./ui";
@@ -34,6 +35,7 @@ const MODE_ICONS: Record<Mode, React.ReactNode> = {
 };
 
 export function TopBar({ info }: { info: DiagramInfo }) {
+  const t = useT();
   const mode = useApp((s) => s.mode);
   const setMode = useApp((s) => s.setMode);
   const setDialog = useApp((s) => s.setDialog);
@@ -55,21 +57,21 @@ export function TopBar({ info }: { info: DiagramInfo }) {
 
   return (
     <header className="topbar">
-      <div className="brand" title="Trellis — PlantUML エディタ">
+      <div className="brand" title={t("top.brand")}>
         <TrellisMark />
         <span>Trellis</span>
       </div>
 
       <div className="toolbar-group">
-        <IconButton title="新規 (Ctrl+N)" onClick={() => setDialog("new")}>
+        <IconButton title={t("top.new")} onClick={() => setDialog("new")}>
           <FilePlus2 size={17} />
         </IconButton>
-        <IconButton title="開く (Ctrl+O)" onClick={openFile}>
+        <IconButton title={t("top.open")} onClick={openFile}>
           <FolderOpen size={17} />
         </IconButton>
         {recent.length > 0 && (
           <Menu
-            title="最近使ったファイル"
+            title={t("top.recent")}
             button={<span className="caret">▾</span>}
             items={recent.map((p) => ({
               label: p.split(/[\\/]/).pop() ?? p,
@@ -78,80 +80,80 @@ export function TopBar({ info }: { info: DiagramInfo }) {
             }))}
           />
         )}
-        <IconButton title="保存 (Ctrl+S)" onClick={() => saveFile()}>
+        <IconButton title={t("top.save")} onClick={() => saveFile()}>
           <Save size={17} />
         </IconButton>
         <Menu
-          title="書き出し"
+          title={t("top.export")}
           button={<Download size={17} />}
           items={[
-            { label: "名前を付けて保存…", hint: "Ctrl+Shift+S", onSelect: () => saveFile(true) },
+            { label: t("top.saveAs"), hint: "Ctrl+Shift+S", onSelect: () => saveFile(true) },
             { separator: true, label: "", onSelect: () => {} },
-            { label: "SVG として書き出し…", icon: <ImageDown size={14} />, onSelect: exportSvg, disabled: !hasSvg },
-            { label: "PNG として書き出し…", icon: <ImageDown size={14} />, onSelect: exportPng, disabled: !hasSvg },
-            { label: "画像をコピー", hint: "Ctrl+Shift+C", icon: <Copy size={14} />, onSelect: copyImage, disabled: !hasSvg },
+            { label: t("top.exportSvg"), icon: <ImageDown size={14} />, onSelect: exportSvg, disabled: !hasSvg },
+            { label: t("top.exportPng"), icon: <ImageDown size={14} />, onSelect: exportPng, disabled: !hasSvg },
+            { label: t("top.copyImage"), hint: "Ctrl+Shift+C", icon: <Copy size={14} />, onSelect: copyImage, disabled: !hasSvg },
           ]}
         />
       </div>
 
       <div className="toolbar-group">
-        <IconButton title="元に戻す (Ctrl+Z)" onClick={editorUndo}>
+        <IconButton title={t("top.undo")} onClick={editorUndo}>
           <Undo2 size={17} />
         </IconButton>
-        <IconButton title="やり直す (Ctrl+Y)" onClick={editorRedo}>
+        <IconButton title={t("top.redo")} onClick={editorRedo}>
           <Redo2 size={17} />
         </IconButton>
         <Menu
-          title="要素を挿入"
+          title={t("top.insertTitle")}
           button={
             <>
               <Plus size={17} />
-              <span className="icon-btn-label">挿入</span>
+              <span className="icon-btn-label">{t("top.insert")}</span>
             </>
           }
           items={snippetsFor(paletteTypeFor(info, paletteChoice)).map((s) => ({ label: s.label, hint: s.text.split("\n")[0].replace("$0", "…"), onSelect: () => insert(s.text) }))}
         />
       </div>
 
-      <nav className="mode-switch" role="tablist" aria-label="編集モード">
+      <nav className="mode-switch" role="tablist" aria-label={t("top.modes")}>
         {MODES.map((m) => (
           <button
             key={m.mode}
             role="tab"
             aria-selected={mode === m.mode}
             className={`mode-btn ${mode === m.mode ? "active" : ""}`}
-            title={`${m.label} (${m.shortcut})`}
+            title={`${t(m.label)} (${m.shortcut})`}
             onClick={() => setMode(m.mode)}
           >
             {MODE_ICONS[m.mode]}
-            <span>{m.label}</span>
+            <span>{t(m.label)}</span>
           </button>
         ))}
       </nav>
 
       <div className="toolbar-group right">
         {info.blocks.length > 1 && (
-          <select className="input page-select" value={info.blockIndex} onChange={(e) => setActiveBlock(Number(e.target.value))} title="表示する図">
+          <select className="input page-select" value={info.blockIndex} onChange={(e) => setActiveBlock(Number(e.target.value))} title={t("top.page")}>
             {info.blocks.map((b, i) => (
               <option key={i} value={i}>
-                図 {i + 1}
+                {t("top.pageN", { n: i + 1 })}
                 {b.name ? `: ${b.name}` : ""} ({b.kind})
               </option>
             ))}
           </select>
         )}
-        <span className="type-badge" title="図の種類 (自動判定)">
+        <span className="type-badge" title={t("top.typeBadge")}>
           {DIAGRAM_LABELS[info.type]}
         </span>
         {mode !== "visual" && (
-          <IconButton title="スタイル (見た目の調整)" active={stylePanelOpen} onClick={toggleStylePanel}>
+          <IconButton title={t("top.style")} active={stylePanelOpen} onClick={toggleStylePanel}>
             <PaletteIcon size={17} />
           </IconButton>
         )}
-        <IconButton title="設定" onClick={() => setDialog("settings")}>
+        <IconButton title={t("top.settings")} onClick={() => setDialog("settings")}>
           <Settings size={17} />
         </IconButton>
-        <IconButton title="ヘルプ (F1)" onClick={() => setDialog("help")}>
+        <IconButton title={t("top.help")} onClick={() => setDialog("help")}>
           <HelpCircle size={17} />
         </IconButton>
       </div>

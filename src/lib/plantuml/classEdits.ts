@@ -1,5 +1,6 @@
 import type { ClassModel, Entity, Member, Relation } from "./classModel";
 import type { EditResult, LineEdit } from "./lineEdits";
+import { localized, t } from "../i18n";
 import { formatNameDecl, quoteName, renameInLine, uniqueName, unquote, type NameDecl } from "./names";
 
 // ---------------------------------------------------------------- relations
@@ -13,15 +14,15 @@ export type RelationType =
   | "aggregation"
   | "composition";
 
-export const RELATION_LABELS: Record<RelationType, string> = {
-  association: "関連",
-  directed: "単方向関連",
-  inheritance: "継承 (汎化)",
-  realization: "実現 (実装)",
-  dependency: "依存",
-  aggregation: "集約",
-  composition: "コンポジション",
-};
+export const RELATION_LABELS: Readonly<Record<RelationType, string>> = localized({
+  association: "relation.association",
+  directed: "relation.directed",
+  inheritance: "relation.inheritance",
+  realization: "relation.realization",
+  dependency: "relation.dependency",
+  aggregation: "relation.aggregation",
+  composition: "relation.composition",
+});
 
 /** Heads written on the *right* (`A --|> B`) and on the *left* (`B <|-- A`). */
 const RIGHT: Record<RelationType, [string, string]> = {
@@ -165,20 +166,20 @@ export function deleteRelation(rel: Relation): EditResult {
 // ---------------------------------------------------------------- entities
 
 export const CLASS_KINDS: Array<{ kind: string; keyword: string; label: string }> = [
-  { kind: "class", keyword: "class", label: "クラス" },
-  { kind: "abstract", keyword: "abstract class", label: "抽象クラス" },
-  { kind: "interface", keyword: "interface", label: "インタフェース" },
-  { kind: "enum", keyword: "enum", label: "列挙型" },
-  { kind: "annotation", keyword: "annotation", label: "アノテーション" },
-  { kind: "entity", keyword: "entity", label: "エンティティ" },
-  { kind: "struct", keyword: "struct", label: "構造体" },
-  { kind: "record", keyword: "record", label: "レコード" },
-  { kind: "exception", keyword: "exception", label: "例外" },
+  { kind: "class", keyword: "class", get label() { return t("entityKind.class"); } },
+  { kind: "abstract", keyword: "abstract class", get label() { return t("entityKind.abstract"); } },
+  { kind: "interface", keyword: "interface", get label() { return t("entityKind.interface"); } },
+  { kind: "enum", keyword: "enum", get label() { return t("entityKind.enum"); } },
+  { kind: "annotation", keyword: "annotation", get label() { return t("entityKind.annotation"); } },
+  { kind: "entity", keyword: "entity", get label() { return t("entityKind.entity"); } },
+  { kind: "struct", keyword: "struct", get label() { return t("entityKind.struct"); } },
+  { kind: "record", keyword: "record", get label() { return t("entityKind.record"); } },
+  { kind: "exception", keyword: "exception", get label() { return t("entityKind.exception"); } },
 ];
 
 export const OBJECT_KINDS: Array<{ kind: string; keyword: string; label: string }> = [
-  { kind: "object", keyword: "object", label: "オブジェクト" },
-  { kind: "map", keyword: "map", label: "マップ" },
+  { kind: "object", keyword: "object", get label() { return t("entityKind.object"); } },
+  { kind: "map", keyword: "map", get label() { return t("entityKind.map"); } },
 ];
 
 function declText(e: Entity, decl: NameDecl, keyword = e.keyword): string {
@@ -190,7 +191,7 @@ export function addEntity(model: ClassModel, keyword: string, baseName: string):
   const lines = [`${keyword} ${quoteName(name)} {`, `}`];
   // An object may be bare; a map needs at least one entry to be valid PlantUML.
   if (keyword === "object") lines.splice(0, 2, `object ${quoteName(name)}`);
-  if (keyword === "map") lines.splice(1, 0, "  キー => 値");
+  if (keyword === "map") lines.splice(1, 0, `  ${t("src.mapEntry")}`);
   return {
     edits: [{ kind: "insert", before: model.insertLine, lines }],
     select: { type: "entity", id: name },
@@ -227,7 +228,7 @@ export function updateEntity(model: ClassModel, e: Entity, patch: EntityPatch): 
     for (const m of e.members) edits.push({ kind: "replace", line: m.line, text: memberAsMapEntry(m.text, e.indent) });
     if (!e.hasBody) {
       decl.brace = "{";
-      edits.push({ kind: "insert", before: e.line + 1, lines: [`${e.indent}  キー => 値`, `${e.indent}}`] });
+      edits.push({ kind: "insert", before: e.line + 1, lines: [`${e.indent}  ${t("src.mapEntry")}`, `${e.indent}}`] });
     }
   } else if (fromMap) {
     for (const m of e.members) edits.push({ kind: "replace", line: m.line, text: `${e.indent}  ${m.text.replace(/\s*=>\s*/, " = ")}` });

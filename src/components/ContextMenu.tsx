@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { t } from "../lib/i18n";
 
 export type MenuEntry =
   | { kind: "item"; label: string; hint?: string; icon?: React.ReactNode; danger?: boolean; checked?: boolean; onSelect: () => void }
@@ -68,7 +69,7 @@ export function ContextMenu(props: { x: number; y: number; entries: MenuEntry[];
                       key={c || "none"}
                       className={`swatch ${c ? "" : "none"}`}
                       style={c ? { background: c } : undefined}
-                      title={c || "なし"}
+                      title={c || t("color.none")}
                       onClick={() => run(() => e.onPick(c))}
                     />
                   ))}

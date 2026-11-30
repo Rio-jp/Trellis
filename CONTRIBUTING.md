@@ -34,12 +34,12 @@ Merging into `main` is a release: GitHub Actions builds signed Windows installer
 - Always bump with the script (it updates five files at once):
 
   ```sh
-  node scripts/version.mjs bump 0.3.0   # package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock + a CHANGELOG section
+  node scripts/version.mjs bump 0.3.0   # package.json, package-lock.json, tauri.conf.json, Cargo.toml, Cargo.lock + sections in CHANGELOG.md and CHANGELOG.ja.md
   node scripts/version.mjs check        # the same check CI runs
   ```
 
 - Numbering (x.y.z): z = fixes and small improvements, y = new features, x = big changes to the file format or operation (until 1.0.0, y is fine)
-- The `## [x.y.z] - date` section of [CHANGELOG.md](CHANGELOG.md) is shown as-is as the release notes and in the app's "update available" dialog. Write for users: what they can now do or what was fixed — no internal names. Use the headings `### 追加` (added) / `### 改善` (improved) / `### 修正` (fixed), and `### 注意` (notes) if needed, one `- ` item per line, and never leave an empty `- `. The dialog supports only `###` headings, `- ` bullets, paragraphs, `` `code` `` and `**bold**`
+- Write the `## [x.y.z] - date` section in both [CHANGELOG.md](CHANGELOG.md) (English) and [CHANGELOG.ja.md](CHANGELOG.ja.md) (Japanese; ask in the pull request if you need help translating). They are shown as the release notes and, in the user's language, in the app's "update available" dialog. Write for users: what they can now do or what was fixed — no internal names. Use the headings `### Added` / `### Improved` / `### Fixed` (`### Notes` if needed) in English and `### 追加` / `### 改善` / `### 修正` (`### 注意`) in Japanese, one `- ` item per line, and never leave an empty `- `. The dialog supports only `###` headings, `- ` bullets, paragraphs, `` `code` `` and `**bold**`
 
 ## Secrets
 

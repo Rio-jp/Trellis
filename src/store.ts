@@ -4,15 +4,17 @@ import type { RelationType } from "./lib/plantuml/classEdits";
 import type { LayoutEngine } from "./lib/tauri";
 import type { DiagramType } from "./lib/plantuml/detect";
 import type { StylePrefs } from "./lib/plantuml/style";
-import { TEMPLATES } from "./lib/plantuml/templates";
+import { getTemplates } from "./lib/plantuml/templates";
+import { resolveLang, setLang, urlLang, type LangSetting, type MessageKey } from "./lib/i18n";
 
 export type Mode = "preview" | "split" | "code" | "visual";
 
-export const MODES: Array<{ mode: Mode; label: string; shortcut: string }> = [
-  { mode: "preview", label: "プレビュー", shortcut: "Ctrl+1" },
-  { mode: "split", label: "分割", shortcut: "Ctrl+2" },
-  { mode: "code", label: "コード", shortcut: "Ctrl+3" },
-  { mode: "visual", label: "直接編集", shortcut: "Ctrl+4" },
+/** `label` is a message key (translate with `t`). */
+export const MODES: Array<{ mode: Mode; label: MessageKey; shortcut: string }> = [
+  { mode: "preview", label: "mode.preview", shortcut: "Ctrl+1" },
+  { mode: "split", label: "mode.split", shortcut: "Ctrl+2" },
+  { mode: "code", label: "mode.code", shortcut: "Ctrl+3" },
+  { mode: "visual", label: "mode.visual", shortcut: "Ctrl+4" },
 ];
 
 export type Tool =
@@ -46,6 +48,8 @@ export interface Settings {
   checkUpdates: boolean;
   /** Version the user chose to skip (no startup prompt for it). */
   skippedVersion: string;
+  /** UI language ("auto": Japanese if the OS/browser is Japanese, otherwise English). */
+  language: LangSetting;
 }
 
 const SETTINGS_KEY = "trellis.settings";
@@ -61,6 +65,7 @@ const DEFAULT_SETTINGS: Settings = {
   styles: {},
   checkUpdates: true,
   skippedVersion: "",
+  language: "auto",
 };
 
 function loadSettings(): Settings {
@@ -159,7 +164,10 @@ const initialMode = ((): Mode => {
   const m = new URLSearchParams(window.location.search).get("mode");
   return m === "preview" || m === "split" || m === "code" || m === "visual" ? m : "split";
 })();
-const initialSource = TEMPLATES.find((t) => t.id === "class")!.source;
+const initialSettings = loadSettings();
+// `?lang=ja|en` (tests, screenshots) wins over the setting for this session.
+setLang(urlLang() ?? resolveLang(initialSettings.language));
+const initialSource = getTemplates().find((t) => t.id === "class")!.source;
 
 export const useApp = create<AppState>((set, get) => ({
   mode: initialMode,
@@ -191,7 +199,7 @@ export const useApp = create<AppState>((set, get) => ({
   sidePanel: "inspector",
   stylePanelOpen: false,
   dialog: null,
-  settings: loadSettings(),
+  settings: initialSettings,
   recent: loadRecent(),
   toasts: [],
 
@@ -223,6 +231,7 @@ export const useApp = create<AppState>((set, get) => ({
   updateSettings: (patch) => {
     const settings = { ...get().settings, ...patch };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    if ("language" in patch) setLang(resolveLang(settings.language));
     set({ settings });
   },
   setStylePref: (type, key, value) => {

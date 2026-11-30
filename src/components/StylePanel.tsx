@@ -1,5 +1,6 @@
 import { FileDown, RotateCcw, X } from "lucide-react";
 import { DIAGRAM_LABELS } from "../lib/plantuml/detect";
+import { useT } from "../lib/i18n";
 import type { LineEdit } from "../lib/plantuml/lineEdits";
 import { optionsFor, readStyle, writeStyle, type StyleOption } from "../lib/plantuml/style";
 import type { DiagramInfo } from "../lib/useDiagram";
@@ -13,6 +14,7 @@ import { ColorField, CommitInput, Field, Select, Toggle } from "./ui";
  * takes precedence and is marked "このファイル".
  */
 export function StylePanel({ info }: { info: DiagramInfo }) {
+  const t = useT();
   const prefs = useApp((s) => s.settings.styles[info.type]) ?? {};
   const setPref = useApp((s) => s.setStylePref);
   const resetPrefs = useApp((s) => s.resetStylePrefs);
@@ -44,9 +46,14 @@ export function StylePanel({ info }: { info: DiagramInfo }) {
     <div className="style-panel panel-body">
       <div className="style-scope">
         <div>
-          <b>{typeLabel}</b> の既定スタイル
+          {t("stylePanel.scopeTitle").split("{type}").map((part, i) => (
+            <span key={i}>
+              {i > 0 && <b>{typeLabel}</b>}
+              {part}
+            </span>
+          ))}
         </div>
-        <span>すべての{typeLabel}に適用され、次回以降も記憶されます。</span>
+        <span>{t("stylePanel.scopeHint", { type: typeLabel })}</span>
       </div>
 
       {[...groups].map(([group, opts]) => (
@@ -57,9 +64,9 @@ export function StylePanel({ info }: { info: DiagramInfo }) {
             const inFile = file.line !== null;
             const value = inFile || opt.perFile ? file.value : prefs[opt.key] ?? "";
             const badge = !opt.perFile && inFile && (
-              <span className="scope-badge" title="このファイル内の設定が既定より優先されています">
-                このファイル
-                <button className="scope-clear" title="ファイルの設定を外して既定に戻す" onClick={() => clearFile(opt)}>
+              <span className="scope-badge" title={t("stylePanel.inFileTitle")}>
+                {t("stylePanel.inFile")}
+                <button className="scope-clear" title={t("stylePanel.clearFile")} onClick={() => clearFile(opt)}>
                   <X size={11} />
                 </button>
               </span>
@@ -87,12 +94,12 @@ export function StylePanel({ info }: { info: DiagramInfo }) {
               case "number":
                 return (
                   <Field key={opt.key} label={opt.label} hint={badge || undefined}>
-                    <CommitInput value={value} placeholder="標準" onCommit={(v) => set(opt, v.replace(/[^\d.]/g, ""))} />
+                    <CommitInput value={value} placeholder={t("stylePanel.standard")} onCommit={(v) => set(opt, v.replace(/[^\d.]/g, ""))} />
                   </Field>
                 );
               default:
                 return (
-                  <Field key={opt.key} label={opt.label} hint={opt.perFile ? "この図だけ" : badge || undefined}>
+                  <Field key={opt.key} label={opt.label} hint={opt.perFile ? t("stylePanel.thisDiagram") : badge || undefined}>
                     <CommitInput value={value} onCommit={(v) => set(opt, v)} />
                   </Field>
                 );
@@ -103,15 +110,15 @@ export function StylePanel({ info }: { info: DiagramInfo }) {
 
       <div className="subsection">
         <div className="button-row">
-          <button className="btn" disabled={!hasPrefs} onClick={embed} title="記憶しているスタイルを skinparam などの行としてこのファイルに書き込みます">
-            <FileDown size={14} /> このファイルに書き込む
+          <button className="btn" disabled={!hasPrefs} onClick={embed} title={t("stylePanel.embedTitle")}>
+            <FileDown size={14} /> {t("stylePanel.embed")}
           </button>
           <button className="btn ghost" disabled={!hasPrefs} onClick={() => resetPrefs(info.type)}>
-            <RotateCcw size={14} /> 既定をリセット
+            <RotateCcw size={14} /> {t("stylePanel.reset")}
           </button>
         </div>
         <div className="hint">
-          既定スタイルは Trellis で表示・書き出す画像に適用されます。.puml ファイル自体には書き込まれないので、他のツールで同じ見た目にしたいときは「このファイルに書き込む」を使ってください。
+          {t("stylePanel.hint")}
         </div>
       </div>
     </div>

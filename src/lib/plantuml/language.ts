@@ -9,6 +9,7 @@ import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StringStream }
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { getLang, t as tr } from "../i18n";
 
 const KEYWORDS = [
   // structure
@@ -105,32 +106,41 @@ const SKINPARAMS = [
   "maxMessageSize", "classAttributeIconSize 0", "groupInheritance 2", "nodesep", "ranksep", "dpi",
 ];
 
-const SNIPPET_COMPLETIONS: Completion[] = [
-  snippetCompletion("class ${Name} {\n\t${+field : Type}\n}", { label: "class {…}", detail: "クラス", type: "keyword" }),
-  snippetCompletion("interface ${Name} {\n\t${}\n}", { label: "interface {…}", detail: "インタフェース", type: "keyword" }),
-  snippetCompletion("enum ${Name} {\n\t${VALUE}\n}", { label: "enum {…}", detail: "列挙型", type: "keyword" }),
-  snippetCompletion("object ${name} {\n\t${field} = ${value}\n}", { label: "object {…}", detail: "オブジェクト", type: "keyword" }),
-  snippetCompletion("alt ${condition}\n\t${}\nelse ${other}\n\t\nend", { label: "alt / else / end", detail: "条件分岐", type: "keyword" }),
-  snippetCompletion("loop ${condition}\n\t${}\nend", { label: "loop / end", detail: "繰り返し", type: "keyword" }),
-  snippetCompletion("opt ${condition}\n\t${}\nend", { label: "opt / end", detail: "オプション", type: "keyword" }),
-  snippetCompletion("note ${right} of ${target}\n\t${text}\nend note", { label: "note … end note", detail: "ノート", type: "keyword" }),
-  snippetCompletion("if (${condition}) then (${yes})\n\t:${action};\nelse (${no})\n\t:${action};\nendif", { label: "if / else / endif", detail: "分岐", type: "keyword" }),
-  snippetCompletion("package ${name} {\n\t${}\n}", { label: "package {…}", detail: "パッケージ", type: "keyword" }),
-  snippetCompletion("note ${right} of ${target} : ${text}", { label: "note right of … : …", detail: "ノート (1行)", type: "keyword" }),
-  snippetCompletion('note "${text}" as ${N1}', { label: 'note "…" as N1', detail: "独立したノート", type: "keyword" }),
-  snippetCompletion("note over ${A}, ${B} : ${text}", { label: "note over A, B", detail: "参加者に重ねるノート", type: "keyword" }),
-  snippetCompletion("legend ${right}\n\t${凡例}\nendlegend", { label: "legend … endlegend", detail: "凡例", type: "keyword" }),
-  snippetCompletion("title ${タイトル}", { label: "title", detail: "タイトル", type: "keyword" }),
-  snippetCompletion("left to right direction", { label: "left to right direction", detail: "左から右に配置", type: "keyword" }),
-  snippetCompletion("hide empty members", { label: "hide empty members", detail: "空の欄を隠す", type: "keyword" }),
-  snippetCompletion("together {\n\t${}\n}", { label: "together {…}", detail: "近くに配置", type: "keyword" }),
-  snippetCompletion("activate ${A}\n${}\ndeactivate ${A}", { label: "activate … deactivate", detail: "活性化", type: "keyword" }),
-  snippetCompletion("== ${区切り} ==", { label: "== … ==", detail: "区切り線", type: "keyword" }),
-  snippetCompletion("ref over ${A}, ${B} : ${参照}", { label: "ref over", detail: "参照", type: "keyword" }),
-  snippetCompletion("abstract class ${Name} {\n\t${}\n}", { label: "abstract class {…}", detail: "抽象クラス", type: "keyword" }),
-  snippetCompletion("map ${name} {\n\t${key} => ${value}\n}", { label: "map {…}", detail: "マップ", type: "keyword" }),
-  snippetCompletion("!option handwritten true", { label: "!option handwritten true", detail: "手書き風", type: "keyword" }),
-];
+/** Built per UI language (details and placeholder words are localized). */
+const snippetCache = new Map<string, Completion[]>();
+function snippetCompletions(): Completion[] {
+  const lang = getLang();
+  const cached = snippetCache.get(lang);
+  if (cached) return cached;
+  const list: Completion[] = [
+    snippetCompletion("class ${Name} {\n\t${+field : Type}\n}", { label: "class {…}", detail: tr("completion.class"), type: "keyword" }),
+    snippetCompletion("interface ${Name} {\n\t${}\n}", { label: "interface {…}", detail: tr("completion.interface"), type: "keyword" }),
+    snippetCompletion("enum ${Name} {\n\t${VALUE}\n}", { label: "enum {…}", detail: tr("completion.enum"), type: "keyword" }),
+    snippetCompletion("object ${name} {\n\t${field} = ${value}\n}", { label: "object {…}", detail: tr("completion.object"), type: "keyword" }),
+    snippetCompletion("alt ${condition}\n\t${}\nelse ${other}\n\t\nend", { label: "alt / else / end", detail: tr("completion.alt"), type: "keyword" }),
+    snippetCompletion("loop ${condition}\n\t${}\nend", { label: "loop / end", detail: tr("completion.loop"), type: "keyword" }),
+    snippetCompletion("opt ${condition}\n\t${}\nend", { label: "opt / end", detail: tr("completion.opt"), type: "keyword" }),
+    snippetCompletion("note ${right} of ${target}\n\t${text}\nend note", { label: "note … end note", detail: tr("completion.note"), type: "keyword" }),
+    snippetCompletion("if (${condition}) then (${yes})\n\t:${action};\nelse (${no})\n\t:${action};\nendif", { label: "if / else / endif", detail: tr("completion.if"), type: "keyword" }),
+    snippetCompletion("package ${name} {\n\t${}\n}", { label: "package {…}", detail: tr("completion.package"), type: "keyword" }),
+    snippetCompletion("note ${right} of ${target} : ${text}", { label: "note right of … : …", detail: tr("completion.noteLine"), type: "keyword" }),
+    snippetCompletion('note "${text}" as ${N1}', { label: 'note "…" as N1', detail: tr("completion.noteFloating"), type: "keyword" }),
+    snippetCompletion("note over ${A}, ${B} : ${text}", { label: "note over A, B", detail: tr("completion.noteOver"), type: "keyword" }),
+    snippetCompletion("legend ${right}\n\t${" + tr("completion.legend") + "}\nendlegend", { label: "legend … endlegend", detail: tr("completion.legend"), type: "keyword" }),
+    snippetCompletion("title ${" + tr("completion.title") + "}", { label: "title", detail: tr("completion.title"), type: "keyword" }),
+    snippetCompletion("left to right direction", { label: "left to right direction", detail: tr("completion.leftToRight"), type: "keyword" }),
+    snippetCompletion("hide empty members", { label: "hide empty members", detail: tr("completion.hideEmpty"), type: "keyword" }),
+    snippetCompletion("together {\n\t${}\n}", { label: "together {…}", detail: tr("completion.together"), type: "keyword" }),
+    snippetCompletion("activate ${A}\n${}\ndeactivate ${A}", { label: "activate … deactivate", detail: tr("completion.activate"), type: "keyword" }),
+    snippetCompletion("== ${" + tr("completion.divider") + "} ==", { label: "== … ==", detail: tr("completion.divider"), type: "keyword" }),
+    snippetCompletion("ref over ${A}, ${B} : ${" + tr("completion.ref") + "}", { label: "ref over", detail: tr("completion.ref"), type: "keyword" }),
+    snippetCompletion("abstract class ${Name} {\n\t${}\n}", { label: "abstract class {…}", detail: tr("completion.abstract"), type: "keyword" }),
+    snippetCompletion("map ${name} {\n\t${key} => ${value}\n}", { label: "map {…}", detail: tr("completion.map"), type: "keyword" }),
+    snippetCompletion("!option handwritten true", { label: "!option handwritten true", detail: tr("completion.handwritten"), type: "keyword" }),
+  ];
+  snippetCache.set(lang, list);
+  return list;
+}
 
 function collectNames(doc: string): string[] {
   const names = new Set<string>();
@@ -165,7 +175,7 @@ function completions(ctx: CompletionContext): CompletionResult | null {
   const directives = ["@startuml", "@enduml", "!theme", "!pragma", "!include", "!define"].map((k) => ({ label: k, type: "namespace" }));
   return {
     from: word.from,
-    options: [...SNIPPET_COMPLETIONS, ...names, ...keywords, ...directives],
+    options: [...snippetCompletions(), ...names, ...keywords, ...directives],
     validFor: /^[\p{L}\p{N}_$!@]*$/u,
   };
 }

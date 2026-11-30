@@ -1,11 +1,13 @@
 import { FileCode2, Plus, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { activateTab, closeTab, moveTab, tabTitle } from "../lib/documents";
+import { useT } from "../lib/i18n";
 import { isTabDirty, useApp } from "../store";
 import { useSortable } from "./sortable";
 
 /** VS Code-style document tabs: click to switch, middle-click to close, drag to reorder. */
 export function TabBar() {
+  const t = useT();
   const docs = useApp((s) => s.docs);
   const activeDocId = useApp((s) => s.activeDocId);
   const filePath = useApp((s) => s.filePath);
@@ -21,7 +23,7 @@ export function TabBar() {
   }, [activeDocId]);
 
   return (
-    <div className="tabbar" role="tablist" aria-label="開いているファイル">
+    <div className="tabbar" role="tablist" aria-label={t("tabs.aria")}>
       <div
         className="tab-strip"
         ref={(el) => {
@@ -62,7 +64,7 @@ export function TabBar() {
                 <span className="tab-title">{title}</span>
                 <button
                   className="tab-close"
-                  title={dirty ? "未保存 — 閉じる (Ctrl+W)" : "閉じる (Ctrl+W)"}
+                  title={dirty ? t("tabs.closeDirty") : t("tabs.close")}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -78,7 +80,7 @@ export function TabBar() {
         })}
         {sort.markerAtEnd(docs.length) && <div className="tab-marker" />}
       </div>
-      <button className="tab-new" title="新しい図 (Ctrl+N)" onClick={() => useApp.getState().setDialog("new")}>
+      <button className="tab-new" title={t("tabs.new")} onClick={() => useApp.getState().setDialog("new")}>
         <Plus size={15} />
       </button>
     </div>

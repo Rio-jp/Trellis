@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -20,13 +21,17 @@ export interface EngineStatus {
 }
 
 function requireTauri() {
-  if (!isTauri) throw new Error("Trellis デスクトップアプリ (Tauri) 上で実行してください。ブラウザ単体では描画エンジンを利用できません。");
+  if (!isTauri) throw new Error(t("engine.requireDesktop"));
 }
 
 export async function renderPlantUml(source: string, layout: LayoutEngine): Promise<RenderResult> {
   if (!isTauri && import.meta.env.DEV) {
     // `npm run dev` in a browser: rendered by the Vite dev-server plugin (scripts/dev-render-plugin.mjs).
-    const res = await fetch("/__trellis/render", { method: "POST", body: JSON.stringify({ source, layout }) });
+    const res = await fetch("/__trellis/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Trellis": "1" },
+      body: JSON.stringify({ source, layout }),
+    });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
   }
@@ -47,6 +52,25 @@ export async function configureEngine(javaPath: string): Promise<void> {
 export async function restartEngine(): Promise<void> {
   if (!isTauri) return;
   await invoke("restart_engine");
+}
+
+export type AppEdition = "installer" | "portable";
+
+/** "portable" for the zip edition (no self-update). `?edition=portable` previews it in DEV. */
+export async function appEdition(): Promise<AppEdition> {
+  if (!isTauri) {
+    return import.meta.env.DEV && new URLSearchParams(location.search).get("edition") === "portable" ? "portable" : "installer";
+  }
+  return invoke<AppEdition>("app_edition");
+}
+
+/** Opens the download page of the latest release in the browser. */
+export async function openDownloadPage(): Promise<void> {
+  if (!isTauri) {
+    window.open("https://github.com/Rio-jp/Trellis/releases/latest", "_blank", "noopener");
+    return;
+  }
+  await invoke("open_download_page");
 }
 
 export async function readTextFile(path: string): Promise<string> {

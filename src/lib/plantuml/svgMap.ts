@@ -280,20 +280,37 @@ export function hitTest(map: HitMap, target: EventTarget | null, root: Element):
   return null;
 }
 
-/** Removes scripts, event handlers and javascript: links from untrusted SVG markup. */
+/** Elements that can run code, embed other documents, or change attributes over time. */
+const UNSAFE_SVG_ELEMENTS = "script, foreignObject, iframe, embed, object, set, animate, animateMotion, animateTransform, discard";
+
+/**
+ * Makes untrusted SVG markup (a diagram may come from any file) safe to insert into the app:
+ * removes scripts and event handlers, and every link that could navigate the app window or
+ * load an external resource. Only same-document references (`#id`) and inline `data:`
+ * images are kept. Links written in the diagram (`[[https://...]]`) stay visible as text
+ * but are not clickable.
+ */
 export function sanitizeSvg(markup: string): SVGSVGElement | null {
   const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
   const svg = doc.documentElement;
   if (!svg || svg.nodeName.toLowerCase() !== "svg") return null;
-  svg.querySelectorAll("script, foreignObject").forEach((n) => n.remove());
+  svg.querySelectorAll(UNSAFE_SVG_ELEMENTS).forEach((n) => n.remove());
   const walker = doc.createTreeWalker(svg, NodeFilter.SHOW_ELEMENT);
   for (let n = walker.currentNode as Element | null; n; n = walker.nextNode() as Element | null) {
     for (const a of Array.from(n.attributes)) {
       if (/^on/i.test(a.name)) n.removeAttribute(a.name);
-      else if (/href$/i.test(a.name) && /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name);
+      else if (/href$/i.test(a.name) && !isSafeSvgReference(n.localName, a.value)) n.removeAttribute(a.name);
+      else if (/^target$/i.test(a.name)) n.removeAttribute(a.name);
     }
   }
   return document.importNode(svg, true) as unknown as SVGSVGElement;
+}
+
+/** Whether an href value in diagram SVG is safe to keep (see `sanitizeSvg`). */
+export function isSafeSvgReference(element: string, value: string): boolean {
+  const v = value.trim();
+  if (v.startsWith("#")) return true;
+  return element === "image" && /^data:image\/(png|jpeg|gif|webp)[;,]/i.test(v);
 }
 
 /**
