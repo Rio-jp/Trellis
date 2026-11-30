@@ -1,30 +1,39 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>利用規約 — Trellis</title>
-<meta name="description" content="Trellis（PlantUML GUIエディタ）の利用規約です。">
+<title>Terms of Use — Trellis</title>
+<meta name="description" content="Terms of use of Trellis, the free GUI editor for PlantUML (MIT License).">
+<link rel="canonical" href="https://rio-jp.github.io/Trellis/terms.html">
+<link rel="alternate" hreflang="en" href="https://rio-jp.github.io/Trellis/terms.html">
+<link rel="alternate" hreflang="ja" href="https://rio-jp.github.io/Trellis/ja/terms.html">
+<link rel="alternate" hreflang="x-default" href="https://rio-jp.github.io/Trellis/terms.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1f16'/%3E%3Cg stroke='%2334d399' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M9 25V7M16 25V7M23 25V7M7 12h18M7 20h18'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#08130d; --surface:#10241a; --text:#e9f5ee; --muted:#9db8a8;
+    --bg:#08130d; --surface:#10241a; --surface-2:#14301f; --text:#e9f5ee; --muted:#9db8a8;
     --accent:#34d399; --accent-2:#6ee7b7; --line:rgba(163,230,196,.14);
   }
   *{margin:0;padding:0;box-sizing:border-box}
   body{background:var(--bg);color:var(--text);
-    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Segoe UI",sans-serif;
-    line-height:1.85;-webkit-font-smoothing:antialiased}
+    font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Noto Sans",Arial,sans-serif;
+    line-height:1.75;-webkit-font-smoothing:antialiased}
   a{color:var(--accent-2)}
   .wrap{max-width:760px;margin:0 auto;padding:0 24px}
   header{border-bottom:1px solid var(--line)}
   .header-in{display:flex;align-items:center;height:64px}
   .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:var(--text);text-decoration:none}
+  .lang{margin-left:auto;flex:none;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(16,36,26,.6)}
+  .lang a{padding:3px 11px;border-radius:999px;color:var(--muted);text-decoration:none;font-size:12.5px;font-weight:700;line-height:1.6}
+  .lang a[aria-current]{background:var(--surface-2);color:var(--text)}
+  @media (hover:hover){ .lang a:hover{color:var(--text)} }
   main{padding:56px 0 72px}
   h1{font-size:30px;font-weight:800;margin-bottom:8px}
   .date{color:var(--muted);font-size:13.5px;margin-bottom:40px}
   h2{font-size:19px;font-weight:700;margin:36px 0 10px;padding-left:12px;border-left:3px solid var(--accent)}
   p, li{color:#cfe4d7;font-size:15px}
+  p + p{margin-top:10px}
   ul{padding-left:22px;margin:6px 0}
   li{margin:4px 0}
   .back{margin-top:48px}
@@ -38,49 +47,63 @@
       <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#10241a"/><g stroke="#34d399" stroke-width="2.4" stroke-linecap="round"><path d="M9 25V7M16 25V7M23 25V7M7 12h18M7 20h18"/></g></svg>
       Trellis
     </a>
+    <div class="lang" role="group" aria-label="Language / 言語">
+      <a href="terms.html" hreflang="en" data-lang="en" aria-current="page">EN</a>
+      <a href="ja/terms.html" hreflang="ja" lang="ja" data-lang="ja">日本語</a>
+    </div>
   </div>
 </header>
 <main>
   <div class="wrap">
-    <h1>利用規約</h1>
-    <p class="date">制定日：2026年11月30日</p>
+    <h1>Terms of Use</h1>
+    <p class="date">Effective: November 30, 2026</p>
 
-    <p>この利用規約（以下「本規約」）は、Trellis（以下「本アプリ」）の利用条件を定めるものです。本アプリをダウンロード、インストールまたは使用した時点で、本規約に同意したものとみなします。</p>
+    <p>These Terms of Use (“Terms”) set out the conditions for using Trellis (“the app”). By downloading, installing, or using the app, you agree to these Terms.</p>
 
-    <h2>1. ライセンス</h2>
-    <p>本アプリは MIT ライセンスのもとで無償で提供されます。個人利用・商用利用を問わず、無料で使用できます。本アプリに同梱される PlantUML は MIT 版ビルド（plantuml-mit）であり、そのライセンスは PlantUML の配布条件に従います。</p>
-
-    <h2>2. 動作環境</h2>
-    <p>本アプリの動作には Windows 10 / 11（64ビット）と Java 11 以降が必要です。Java の入手およびインストールは、利用者ご自身の責任で行ってください。</p>
-
-    <h2>3. 禁止事項</h2>
+    <h2>1. License</h2>
+    <p>The app is provided free of charge under the MIT License. You may use it at no cost for both personal and commercial purposes. The following software bundled with the app is subject to its own license:</p>
     <ul>
-      <li>法令または公序良俗に反する目的での使用</li>
-      <li>本アプリの配布物を、開発者を詐称して再配布する行為</li>
-      <li>本アプリの更新仕組みを悪用し、第三者に不利益を与える行為</li>
+      <li>PlantUML: the MIT-licensed build (plantuml-mit), distributed under PlantUML’s terms.</li>
+      <li>Java runtime (OpenJDK): GPLv2 with the Classpath Exception.</li>
     </ul>
 
-    <h2>4. 自動更新</h2>
-    <p>本アプリは、起動時に新しいバージョンの有無を確認し、利用者が承認した場合に更新を行います。更新の確認は設定で無効にできます。更新に伴う通信費用等は利用者の負担となります。</p>
+    <h2>2. System requirements</h2>
+    <p>The app requires Windows 10 or 11 (64-bit). A Java runtime is bundled, so you do not need to install Java separately. Graphviz is optional; if it is installed, the app uses it automatically.</p>
 
-    <h2>5. 免責事項</h2>
+    <h2>3. Prohibited use</h2>
     <ul>
-      <li>本アプリは現状有姿で提供され、その正確性、完全性、特定目的への適合性について保証しません。</li>
-      <li>本アプリの使用または使用不能によって生じた損害（データの消失を含みます）について、開発者は責任を負いません。重要なファイルは、利用者ご自身でバックアップを行ってください。</li>
-      <li>本アプリで作成した図やソースの内容について、開発者は責任を負いません。</li>
+      <li>Using the app for purposes that violate laws or public order and morals</li>
+      <li>Redistributing the app’s release files while misrepresenting who developed them</li>
+      <li>Abusing the app’s update mechanism to harm others</li>
     </ul>
 
-    <h2>6. 規約の変更</h2>
-    <p>本規約は、必要に応じて変更されることがあります。変更後の規約は、本ページに掲載した時点で効力を生じます。</p>
+    <h2>4. Updates</h2>
+    <p>The app checks for a new version at startup. The installer edition (setup.exe / MSI) installs an update only after you approve it. The portable edition does not update itself; it notifies you of a new version and opens the download page. You can turn off the startup update check in Settings. Any data charges incurred by updating are your responsibility.</p>
 
-    <h2>7. 準拠法</h2>
-    <p>本規約は日本法に準拠します。</p>
+    <h2>5. Disclaimer</h2>
+    <ul>
+      <li>The app is provided “as is”, without warranty of any kind, including accuracy, completeness, or fitness for a particular purpose.</li>
+      <li>The developer is not liable for any damage arising from the use of, or inability to use, the app (including loss of data). Please back up important files yourself.</li>
+      <li>The developer is not responsible for the content of diagrams or source created with the app.</li>
+    </ul>
 
-    <p class="back"><a href="./">← Trellis トップへ戻る</a></p>
+    <h2>6. Changes to these Terms</h2>
+    <p>These Terms may be revised as needed. Revised Terms take effect when they are posted on this page.</p>
+
+    <h2>7. Governing law</h2>
+    <p>These Terms are governed by the laws of Japan.</p>
+    <p>The Japanese version of these Terms is available <a href="ja/terms.html">here</a>. If the two versions differ, the Japanese version prevails.</p>
+
+    <p class="back"><a href="./">← Back to Trellis</a></p>
   </div>
 </main>
 <footer>
   <div class="wrap">© 2026 Trellis</div>
 </footer>
+<script>
+  document.querySelectorAll('.lang a[data-lang]').forEach(function(a){
+    a.addEventListener('click', function(){ try{ localStorage.setItem('trellis-lang', a.dataset.lang); }catch(e){} });
+  });
+</script>
 </body>
 </html>
