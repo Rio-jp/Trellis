@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f3b2d"/>
+      <stop offset="1" stop-color="#0f2219"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="64" y="64" width="896" height="896" rx="200"/></clipPath>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <g clip-path="url(#clip)" stroke="#d9c7a3" stroke-width="34" stroke-linecap="round" opacity="0.95">
+    <path d="M192 832 L832 192 M192 576 L576 192 M448 832 L832 448 M192 320 L320 192 M704 832 L832 704"/>
+    <path d="M192 192 L832 832 M448 192 L832 576 M192 448 L576 832 M704 192 L832 320 M192 704 L320 832"/>
+  </g>
+  <path d="M300 860 C 330 700, 460 690, 470 560 S 600 400, 700 300 S 760 200, 800 170"
+        fill="none" stroke="#7fd36b" stroke-width="40" stroke-linecap="round"/>
+  <g fill="#9be37f">
+    <path d="M470 560 c -70 -10 -120 -70 -110 -140 c 70 10 120 70 110 140 z"/>
+    <path d="M600 420 c 20 -70 90 -110 160 -95 c -20 70 -90 110 -160 95 z"/>
+    <path d="M390 700 c 60 -40 140 -30 180 30 c -60 40 -140 30 -180 -30 z"/>
+  </g>
+  <circle cx="800" cy="170" r="34" fill="#f2b84b"/>
+</svg>
