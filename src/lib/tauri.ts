@@ -53,6 +53,25 @@ export async function restartEngine(): Promise<void> {
   await invoke("restart_engine");
 }
 
+export type AppEdition = "installer" | "portable";
+
+/** "portable" for the zip edition (no self-update). `?edition=portable` previews it in DEV. */
+export async function appEdition(): Promise<AppEdition> {
+  if (!isTauri) {
+    return import.meta.env.DEV && new URLSearchParams(location.search).get("edition") === "portable" ? "portable" : "installer";
+  }
+  return invoke<AppEdition>("app_edition");
+}
+
+/** Opens the download page of the latest release in the browser. */
+export async function openDownloadPage(): Promise<void> {
+  if (!isTauri) {
+    window.open("https://github.com/Rio-jp/Trellis/releases/latest", "_blank", "noopener");
+    return;
+  }
+  await invoke("open_download_page");
+}
+
 export async function readTextFile(path: string): Promise<string> {
   requireTauri();
   return invoke<string>("read_text_file", { path });

@@ -34,7 +34,7 @@ PlantUML の GUI エディタ（Tauri 2 + React + TypeScript）。概要・構�
 - 上げ方は必ずスクリプトで（5 ファイルを一度に揃える。手で一部だけ書き換えない）
 
   ```sh
-  node scripts/version.mjs bump 0.2.0   # package.json / package-lock.json / tauri.conf.json / Cargo.toml / Cargo.lock + CHANGELOG に節を追加
+  node scripts/version.mjs bump 0.2.0   # package.json / package-lock.json / tauri.conf.json / Cargo.toml / Cargo.lock + CHANGELOG.md / CHANGELOG.ja.md に節を追加
   node scripts/version.mjs check        # CI と同じ検査
   ```
 
@@ -43,12 +43,13 @@ PlantUML の GUI エディタ（Tauri 2 + React + TypeScript）。概要・構�
   - y（マイナー）: 機能追加
   - x（メジャー）: 保存形式や操作が大きく変わるとき（1.0.0 までは y で扱ってよい）
 
-### 更新内容（CHANGELOG.md）の書き方
+### 更新内容（CHANGELOG）の書き方
 
-[CHANGELOG.md](CHANGELOG.md) の `## [x.y.z] - 日付` の節が、そのまま **Release ノート** と **アプリの「更新のお知らせ」** に表示される。
+英語の [CHANGELOG.md](CHANGELOG.md)（正）と日本語の [CHANGELOG.ja.md](CHANGELOG.ja.md) の両方に、同じバージョンの `## [x.y.z] - 日付` の節を書く（`check` が両方を検査する）。
+**Release ノート**は英語 → 日本語の順、**アプリの「更新のお知らせ」**は利用者の表示言語のほうが出る（`latest.json` には「日本語 → `### English` の行 → 英語」の順で入る。この行は節の中に書かない）。
 
-- 読むのは利用者。日本語で「何ができるようになったか / 何が直ったか」を書く。内部の実装・ファイル名・関数名は書かない
-- 見出しは `### 追加` / `### 改善` / `### 修正` を使う（該当がなければ見出しごと消す）。注意が必要なら `### 注意`
+- 読むのは世界中の利用者。「何ができるようになったか / 何が直ったか」を書く。内部の実装・ファイル名・関数名は書かない
+- 見出しは英語版 `### Added` / `### Improved` / `### Fixed`（注意は `### Notes`）、日本語版 `### 追加` / `### 改善` / `### 修正`（注意は `### 注意`）。該当がなければ見出しごと消す
 - 1 項目 1 行、`- ` で始める。空の項目 `- ` を残さない（CI が失敗する）
 - 同じバージョンのまま追加で直したときは、同じ節に追記する（上書きリリースに反映される）
 - アプリ内の表示が対応している書式は `###` 見出し・`- ` 箇条書き・段落・`` `code` ``・`**太字**` だけ

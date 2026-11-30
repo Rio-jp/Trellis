@@ -1,11 +1,11 @@
-import { Download, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { checkForUpdates, closeUpdateDialog, installUpdate, skipVersion, useUpdate } from "../lib/updater";
 import { Modal } from "./Dialogs";
 
 /** Startup / manual update prompt with the release notes. */
 export function UpdateDialog() {
-  const { open, status, info, downloaded, total, error, currentVersion } = useUpdate();
+  const { open, status, info, downloaded, total, error, currentVersion, portable } = useUpdate();
   if (!open) return null;
   const busy = status === "downloading" || status === "installing";
   const percent = total ? Math.min(100, Math.round((downloaded / total) * 100)) : null;
@@ -33,6 +33,11 @@ export function UpdateDialog() {
             <span>{status === "installing" ? "インストールしています… 完了後に自動で再起動します" : percent !== null ? `ダウンロード中… ${percent}%` : "ダウンロード中…"}</span>
           </div>
         )}
+        {portable && (
+          <p className="update-status">
+            ポータブル版は自動では更新できません。新しい zip をダウンロードし、data フォルダを残してファイルを置き換えてください。
+          </p>
+        )}
         {status === "error" && <p className="update-status error">更新に失敗しました: {error}</p>}
         <div className="update-actions">
           <button className="btn ghost" disabled={busy} onClick={() => skipVersion(info.version)} title="このバージョンでは起動時に通知しません">
@@ -43,7 +48,15 @@ export function UpdateDialog() {
             後で
           </button>
           <button className="btn primary" disabled={busy} onClick={() => installUpdate()}>
-            <Download size={14} /> 今すぐ更新して再起動
+            {portable ? (
+              <>
+                <ExternalLink size={14} /> ダウンロードページを開く
+              </>
+            ) : (
+              <>
+                <Download size={14} /> 今すぐ更新して再起動
+              </>
+            )}
           </button>
         </div>
       </>

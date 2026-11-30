@@ -97,6 +97,53 @@ fn write_base64_file(path: String, data: String) -> Result<(), String> {
     std::fs::write(&path, bytes).map_err(|e| format!("{path}: {e}"))
 }
 
+/// The portable edition (zip) is marked by this file next to the executable. It keeps its
+/// data next to the executable and cannot update itself, so it only offers the download page.
+const PORTABLE_MARKER: &str = "trellis.portable";
+const DOWNLOAD_PAGE: &str = "https://github.com/Rio-jp/Trellis/releases/latest";
+
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(simplify_path_ref))
+}
+
+fn simplify_path_ref(p: &std::path::Path) -> PathBuf {
+    simplify_path(p.to_path_buf())
+}
+
+fn is_portable() -> bool {
+    exe_dir().map(|d| d.join(PORTABLE_MARKER).is_file()).unwrap_or(false)
+}
+
+/// "portable" or "installer".
+#[tauri::command]
+fn app_edition() -> &'static str {
+    if is_portable() {
+        "portable"
+    } else {
+        "installer"
+    }
+}
+
+/// Opens the download page of the latest release in the default browser (fixed URL only).
+#[tauri::command]
+fn open_download_page() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", DOWNLOAD_PAGE])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open").arg(DOWNLOAD_PAGE).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
 #[tauri::command]
 fn take_launch_file(state: State<'_, AppState>) -> Option<String> {
     state.launch_file.lock().ok().and_then(|mut f| f.take())
@@ -166,6 +213,24 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(move |app| {
+            // The main window is created here (not from tauri.conf.json) so that the portable
+            // edition can keep its WebView data (settings, open tabs) next to the executable.
+            let window_config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+                .ok_or("main window config missing")?;
+            let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &window_config)?;
+            if is_portable() {
+                if let Some(dir) = exe_dir() {
+                    builder = builder.data_directory(dir.join("data"));
+                }
+            }
+            builder.build()?;
+
             let jar = resolve_jar(app.handle());
             app.manage(AppState {
                 engine: Mutex::new(Engine::new(jar)),
@@ -196,7 +261,9 @@ pub fn run() {
             read_text_file,
             write_text_file,
             write_base64_file,
-            take_launch_file
+            take_launch_file,
+            app_edition,
+            open_download_page
         ])
         .build(tauri::generate_context!())
         .expect("error while building Trellis")

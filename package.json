@@ -22,10 +22,11 @@
     "test": "vitest run",
     "fetch:plantuml": "node scripts/fetch-plantuml.mjs",
     "tauri": "tauri",
-    "app:dev": "npm run fetch:plantuml && tauri dev",
-    "app:build": "npm run fetch:plantuml && tauri build --config src-tauri/tauri.local.conf.json",
+    "app:dev": "npm run fetch:plantuml && node scripts/build-jre.mjs --optional && tauri dev",
+    "app:build": "npm run fetch:plantuml && node scripts/build-jre.mjs && tauri build --config src-tauri/tauri.bundle.conf.json --config src-tauri/tauri.local.conf.json",
     "test:e2e": "node e2e/run.mjs",
-    "test:system": "node e2e/system.mjs"
+    "test:system": "node e2e/system.mjs",
+    "build:jre": "node scripts/build-jre.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

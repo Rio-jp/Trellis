@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "resources": {
+      "resources/plantuml.jar": "plantuml.jar",
+      "resources/jre/": "jre/",
+      "../LICENSE": "LICENSE.txt",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+    }
+  }
+}

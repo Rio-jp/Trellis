@@ -10,7 +10,7 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { useApp } from "../store";
 import { anyDirty, saveSession } from "./documents";
-import { isTauri } from "./tauri";
+import { appEdition, isTauri, openDownloadPage } from "./tauri";
 
 export interface UpdateInfo {
   version: string;
@@ -31,6 +31,8 @@ interface UpdateState {
   total: number | null;
   error: string | null;
   currentVersion: string;
+  /** The portable edition cannot install updates; it opens the download page instead. */
+  portable: boolean;
 }
 
 export const useUpdate = create<UpdateState>(() => ({
@@ -41,6 +43,7 @@ export const useUpdate = create<UpdateState>(() => ({
   total: null,
   error: null,
   currentVersion: "",
+  portable: false,
 }));
 
 let pending: Update | null = null;
@@ -68,6 +71,7 @@ export async function checkForUpdates(opts: { manual?: boolean } = {}): Promise<
   }
   useUpdate.setState({ status: "checking", error: null, ...(opts.manual ? { open: true } : {}) });
   try {
+    useUpdate.setState({ portable: (await appEdition()) === "portable" });
     let info: UpdateInfo | null = null;
     if (mock) {
       info = { version: "9.9.9", currentVersion: "dev", notes: MOCK_NOTES, date: new Date().toISOString() };
@@ -90,6 +94,11 @@ export async function checkForUpdates(opts: { manual?: boolean } = {}): Promise<
 
 /** Downloads and installs the update, then restarts the app. */
 export async function installUpdate(): Promise<void> {
+  if (useUpdate.getState().portable) {
+    await openDownloadPage();
+    useUpdate.setState({ open: false });
+    return;
+  }
   if (anyDirty()) {
     const msg = "保存されていない変更があるタブがあります。破棄して更新しますか？\n(更新前に保存する場合は「キャンセル」を選んでください)";
     const ok = isTauri ? await ask(msg, { title: "Trellis の更新", kind: "warning", okLabel: "破棄して更新", cancelLabel: "キャンセル" }) : window.confirm(msg);

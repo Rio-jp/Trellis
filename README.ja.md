@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)
 
-[公式サイト](https://rio-jp.github.io/Trellis/) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.md) ・ [English](README.md)
+[公式サイト](https://rio-jp.github.io/Trellis/) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.ja.md) ・ [English](README.md)
 
 <img src="docs/images/direct-edit.png" alt="クラス図を直接編集しているところ。中央の図でクラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる" width="900">
 

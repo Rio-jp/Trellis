@@ -1,28 +1,30 @@
-# 変更履歴
+**English** | [日本語](CHANGELOG.ja.md)
 
-各バージョンの節は、そのまま GitHub の Release ノートと、アプリの「更新のお知らせ」に表示されます。
-書き方のルールは [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) を参照してください。
+# Changelog
+
+Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
+Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
 ## [0.2.0] - 2026-11-30
 
-### 追加
+### Added
 
-- シーケンス図の参加者をグループ（box）でまとめて、どのパッケージ・層に属するかを図に表せるようになりました（作成・名前と色の変更・ドラッグで出し入れ・枠を外す）
+- Group sequence diagram participants into boxes to show which package or layer they belong to (create, rename and recolor, drag participants in and out, remove the frame)
 
-### 修正
+### Fixed
 
-- `participant 在庫 as Stock` のように書いた参加者が、メッセージで使うと重複して作られる不具合を直しました
-- 手書きの `box` があると、`end box` を loop などの終わりと誤認して図の解釈がずれる不具合を直しました
+- A participant declared like `participant 在庫 as Stock` was created twice when used in a message
+- A hand-written `box` made `end box` be mistaken for the end of a loop and similar blocks, which shifted how the diagram was interpreted
 
 ## [0.1.0] - 2026-11-30
 
-### 追加
+### Added
 
-- PlantUML の図を GUI で作れるデスクトップエディタの最初の版です
-- 4 つの編集モード（プレビュー・分割・コード・直接編集）
-- クラス図・オブジェクト図・シーケンス図を図の上で直接編集（追加・名前変更・削除・ドラッグで並べ替え）
-- クラス図の関係をドラッグで追加・付け替え（クラスの接続点、関係の両端の ●）
-- クラス図のパッケージを図の上で作成・名前変更・ドラッグで出し入れ
-- シーケンス図のメッセージを描いた位置に挿入、loop / alt などで囲む・枠を外す
-- 複数ファイルのタブ編集、30 種類以上のサンプル、見た目（テーマ・色・手書き風など）の GUI 調整
-- 起動時に新しいバージョンを確認し、ワンクリックで更新
+- The first release of a desktop editor for building PlantUML diagrams in a GUI
+- Four editing modes (Preview, Split, Code, Direct edit)
+- Direct editing of class, object, and sequence diagrams on the diagram (add, rename, delete, drag to reorder)
+- Add and reattach class diagram relations by dragging (connection points on classes, ● handles at relation ends)
+- Create, rename, and drag classes in and out of packages on the diagram
+- Insert sequence diagram messages where you draw them, and wrap them in loop / alt and similar fragments or remove the frame
+- Tabs for multiple files, 30+ samples, and GUI adjustment of the look (theme, colors, hand-drawn style, and more)
+- Checks for a new version at startup and updates in one click
