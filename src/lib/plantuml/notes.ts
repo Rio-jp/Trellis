@@ -2,6 +2,7 @@
 import { blockInsertLine, type Block } from "./blocks";
 import type { EditResult } from "./lineEdits";
 import { quoteName } from "./names";
+import { localized, t } from "../i18n";
 
 export type NotePosition = "left" | "right" | "top" | "bottom" | "over" | "across" | "link" | "floating";
 
@@ -19,16 +20,16 @@ export interface Note {
   indent: string;
 }
 
-export const NOTE_POSITION_LABELS: Record<NotePosition, string> = {
-  left: "左",
-  right: "右",
-  top: "上",
-  bottom: "下",
-  over: "上に重ねる",
-  across: "全体に渡る",
-  link: "線に付ける",
-  floating: "独立",
-};
+export const NOTE_POSITION_LABELS: Readonly<Record<NotePosition, string>> = localized({
+  left: "notePosition.left",
+  right: "notePosition.right",
+  top: "notePosition.top",
+  bottom: "notePosition.bottom",
+  over: "notePosition.over",
+  across: "notePosition.across",
+  link: "notePosition.link",
+  floating: "notePosition.floating",
+});
 
 const KW = "(note|hnote|rnote)";
 const SINGLE_ATTACHED = new RegExp(`^(\\s*)${KW}\\s+(left|right|top|bottom|over)(?:\\s+of)?\\s*([^:#]*?)\\s*(#\\S+)?\\s*:\\s?(.*)$`, "i");
@@ -143,7 +144,7 @@ export function addNote(
   existing: Note[],
   opts: { target?: string; position?: NotePosition; text?: string; sequence?: boolean; onMessage?: boolean },
 ): EditResult {
-  const text = opts.text ?? "メモ";
+  const text = opts.text ?? t("src.note");
   let lines: string[];
   if (opts.onMessage) {
     // Inserted right after a message: `note right : …` is attached to that message.

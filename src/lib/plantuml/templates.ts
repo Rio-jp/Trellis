@@ -1,4 +1,6 @@
 import type { DiagramType } from "./detect";
+import { getLang, type Lang, type MessageKey } from "../i18n";
+import { EN_TEMPLATES } from "./templates.en";
 
 export interface Template {
   id: string;
@@ -752,15 +754,23 @@ title メールアドレス (簡易)
   },
 ];
 
-export type TemplateCategory = "UML" | "アーキテクチャ・データ" | "計画・アイデア" | "UI・その他";
+export type TemplateCategory = "uml" | "architecture" | "planning" | "other";
 
-export const TEMPLATE_CATEGORIES: TemplateCategory[] = ["UML", "アーキテクチャ・データ", "計画・アイデア", "UI・その他"];
+export const TEMPLATE_CATEGORIES: TemplateCategory[] = ["uml", "architecture", "planning", "other"];
+
+/** Message key of each category's heading. */
+export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, MessageKey> = {
+  uml: "templateCategory.uml",
+  architecture: "templateCategory.architecture",
+  planning: "templateCategory.planning",
+  other: "templateCategory.other",
+};
 
 export function templateCategory(t: Template): TemplateCategory {
-  if (["class", "sequence", "object", "usecase", "activity", "state", "timing"].includes(t.type)) return "UML";
-  if (["component", "deployment", "er", "json", "yaml", "nwdiag"].includes(t.type)) return "アーキテクチャ・データ";
-  if (["mindmap", "wbs", "gantt", "chronology"].includes(t.type)) return "計画・アイデア";
-  return "UI・その他";
+  if (["class", "sequence", "object", "usecase", "activity", "state", "timing"].includes(t.type)) return "uml";
+  if (["component", "deployment", "er", "json", "yaml", "nwdiag"].includes(t.type)) return "architecture";
+  if (["mindmap", "wbs", "gantt", "chronology"].includes(t.type)) return "planning";
+  return "other";
 }
 
 const TYPE_ORDER: DiagramType[] = [
@@ -770,8 +780,19 @@ const TYPE_ORDER: DiagramType[] = [
 ];
 
 /** Grouped by category, then by diagram type (variants next to the basic sample). */
-export const TEMPLATES: Template[] = [...BASE_TEMPLATES, ...EXTRA_TEMPLATES].sort(
-  (a, b) =>
-    TEMPLATE_CATEGORIES.indexOf(templateCategory(a)) - TEMPLATE_CATEGORIES.indexOf(templateCategory(b)) ||
-    TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type),
-);
+function sorted(list: Template[]): Template[] {
+  return [...list].sort(
+    (a, b) =>
+      TEMPLATE_CATEGORIES.indexOf(templateCategory(a)) - TEMPLATE_CATEGORIES.indexOf(templateCategory(b)) ||
+      TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type),
+  );
+}
+
+/** Japanese samples. */
+export const TEMPLATES: Template[] = sorted([...BASE_TEMPLATES, ...EXTRA_TEMPLATES]);
+const TEMPLATES_EN: Template[] = sorted(EN_TEMPLATES);
+
+/** Samples in the given (default: current UI) language. */
+export function getTemplates(lang: Lang = getLang()): Template[] {
+  return lang === "en" ? TEMPLATES_EN : TEMPLATES;
+}

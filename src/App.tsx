@@ -21,6 +21,7 @@ import { configureEngine, isTauri, takeLaunchFile } from "./lib/tauri";
 import { useDiagram } from "./lib/useDiagram";
 import { modelFor, paletteTypeFor } from "./lib/actions";
 import { isDirty, MODES, useApp } from "./store";
+import { useT } from "./lib/i18n";
 
 let startupDone = false;
 let updateCheckScheduled = false;
@@ -196,6 +197,8 @@ function Splitter({ onDrag }: { onDrag: (ratio: number) => void }) {
 }
 
 export default function App() {
+  // Re-render the whole UI when the language changes.
+  const t = useT();
   useThemeClass();
   useGlobalShortcuts();
   useDesktopIntegration();
@@ -256,10 +259,10 @@ export default function App() {
               <>
                 <div className="side-tabs" role="tablist">
                   <button role="tab" className={sidePanel === "inspector" ? "active" : ""} onClick={() => setSidePanel("inspector")}>
-                    プロパティ
+                    {t("side.properties")}
                   </button>
                   <button role="tab" className={sidePanel === "style" ? "active" : ""} onClick={() => setSidePanel("style")}>
-                    スタイル
+                    {t("side.style")}
                   </button>
                 </div>
                 {sidePanel === "inspector" ? <Inspector info={info} /> : <StylePanel info={info} />}
@@ -267,7 +270,7 @@ export default function App() {
             ) : (
               <>
                 <div className="side-tabs">
-                  <button className="active">スタイル</button>
+                  <button className="active">{t("side.style")}</button>
                 </div>
                 <StylePanel info={info} />
               </>

@@ -4,10 +4,11 @@ import { activateTab, anyDirty, findTabByPath, markActiveSaved, openTab } from "
 import { getText } from "./editorBridge";
 import { findBlocks } from "./plantuml/blocks";
 import { isTauri, readTextFile, writeBase64File, writeTextFile } from "./tauri";
+import { t } from "./i18n";
 
-const PUML_FILTERS = [
+const pumlFilters = () => [
   { name: "PlantUML", extensions: ["puml", "plantuml", "pu", "iuml", "wsd", "txt"] },
-  { name: "すべてのファイル", extensions: ["*"] },
+  { name: t("file.allFiles"), extensions: ["*"] },
 ];
 
 function baseName(path: string): string {
@@ -20,9 +21,9 @@ function stripExt(path: string): string {
 
 export async function confirmDiscardAll(): Promise<boolean> {
   if (!anyDirty()) return true;
-  const msg = "保存されていない変更があるタブがあります。破棄して終了しますか？";
+  const msg = t("file.confirmQuit");
   if (!isTauri) return window.confirm(msg);
-  return ask(msg, { title: "Trellis", kind: "warning", okLabel: "破棄して終了", cancelLabel: "キャンセル" });
+  return ask(msg, { title: "Trellis", kind: "warning", okLabel: t("file.discardAndQuit"), cancelLabel: t("common.cancel") });
 }
 
 export function newDocument(source: string) {
@@ -41,12 +42,12 @@ export async function openPath(path: string, opts: { silent?: boolean } = {}) {
     openTab(text, path);
     app.pushRecent(path);
   } catch (e) {
-    if (!opts.silent) app.toast(`開けませんでした: ${String(e)}`, "error");
+    if (!opts.silent) app.toast(t("file.openFailed", { error: String(e) }), "error");
   }
 }
 
 export async function openFile() {
-  const picked = await open({ multiple: true, directory: false, filters: PUML_FILTERS });
+  const picked = await open({ multiple: true, directory: false, filters: pumlFilters() });
   const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
   for (const p of paths) await openPath(p);
 }
@@ -55,7 +56,7 @@ export async function saveFile(saveAs = false): Promise<boolean> {
   const app = useApp.getState();
   let path = app.filePath;
   if (!path || saveAs) {
-    const picked = await save({ filters: PUML_FILTERS, defaultPath: path ?? "diagram.puml" });
+    const picked = await save({ filters: pumlFilters(), defaultPath: path ?? "diagram.puml" });
     if (!picked) return false;
     path = picked;
   }
@@ -64,10 +65,10 @@ export async function saveFile(saveAs = false): Promise<boolean> {
     await writeTextFile(path, text);
     markActiveSaved(path, text);
     app.pushRecent(path);
-    app.toast(`保存しました: ${baseName(path)}`);
+    app.toast(t("file.saved", { name: baseName(path) }));
     return true;
   } catch (e) {
-    app.toast(`保存に失敗しました: ${String(e)}`, "error");
+    app.toast(t("file.saveFailed", { error: String(e) }), "error");
     return false;
   }
 }
@@ -86,7 +87,7 @@ export async function exportSvg() {
   const path = await save({ filters: [{ name: "SVG", extensions: ["svg"] }], defaultPath: defaultExportName("svg") });
   if (!path) return;
   await writeTextFile(path, app.render.svg);
-  app.toast(`SVG を書き出しました: ${baseName(path)}`);
+  app.toast(t("file.svgExported", { name: baseName(path) }));
 }
 
 export async function svgToPngBase64(svg: string, scale = 2): Promise<string> {
@@ -103,7 +104,7 @@ export async function svgToPngBase64(svg: string, scale = 2): Promise<string> {
     const img = new Image();
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error("SVG を画像に変換できませんでした"));
+      img.onerror = () => reject(new Error(t("file.svgToImageFailed")));
       img.src = url;
     });
     const canvas = document.createElement("canvas");
@@ -127,7 +128,7 @@ export async function exportPng() {
   if (!path) return;
   try {
     await writeBase64File(path, await svgToPngBase64(app.render.svg));
-    app.toast(`PNG を書き出しました: ${baseName(path)}`);
+    app.toast(t("file.pngExported", { name: baseName(path) }));
   } catch (e) {
     app.toast(String(e), "error");
   }
@@ -140,13 +141,13 @@ export async function copyImage() {
     const b64 = await svgToPngBase64(app.render.svg);
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
-    app.toast("画像をクリップボードにコピーしました");
+    app.toast(t("file.imageCopied"));
   } catch {
     await navigator.clipboard.writeText(app.render.svg);
-    app.toast("SVG をクリップボードにコピーしました");
+    app.toast(t("file.svgCopied"));
   }
 }
 
 export function windowTitle(path: string | null, dirty: boolean): string {
-  return `${dirty ? "● " : ""}${path ? baseName(path) : "無題"} - Trellis`;
+  return `${dirty ? "● " : ""}${path ? baseName(path) : t("doc.untitled")} - Trellis`;
 }

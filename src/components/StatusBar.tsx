@@ -1,8 +1,10 @@
 import { AlertTriangle, CheckCircle2, Loader2, Maximize, Minus, Plus } from "lucide-react";
 import { revealLine } from "../lib/editorBridge";
+import { useT } from "../lib/i18n";
 import { useApp, isDirty } from "../store";
 
 export function StatusBar() {
+  const t = useT();
   const render = useApp((s) => s.render);
   const zoom = useApp((s) => s.zoom);
   const setZoom = useApp((s) => s.setZoom);
@@ -16,13 +18,13 @@ export function StatusBar() {
   if (render.pending) {
     status = (
       <span className="status-item">
-        <Loader2 size={13} className="spin" /> 描画中…
+        <Loader2 size={13} className="spin" /> {t("status.rendering")}
       </span>
     );
   } else if (render.engineError) {
     status = (
       <span className="status-item error" title={render.engineError}>
-        <AlertTriangle size={13} /> エンジンエラー
+        <AlertTriangle size={13} /> {t("status.engineError")}
       </span>
     );
   } else if (render.errorMessage) {
@@ -34,10 +36,10 @@ export function StatusBar() {
           if (mode === "preview" || mode === "visual") useApp.getState().setMode("split");
           setTimeout(() => revealLine(render.errorLine!), 0);
         }}
-        title="クリックでエラー行へ移動"
+        title={t("status.jumpToError")}
       >
         <AlertTriangle size={13} /> {render.errorMessage}
-        {render.errorLine !== null && ` (${render.errorLine + 1} 行目)`}
+        {render.errorLine !== null && t("status.atLine", { line: render.errorLine + 1 })}
       </button>
     );
   } else if (render.svg) {
@@ -52,23 +54,23 @@ export function StatusBar() {
     <footer className="statusbar">
       {status}
       <span className="status-item muted" title={filePath ?? undefined}>
-        {filePath ?? "無題"}
+        {filePath ?? t("doc.untitled")}
         {dirty && " ●"}
       </span>
       <span className="spacer" />
-      {(mode === "code" || mode === "split") && <span className="status-item muted">行 {cursorLine + 1}</span>}
+      {(mode === "code" || mode === "split") && <span className="status-item muted">{t("status.line", { line: cursorLine + 1 })}</span>}
       {mode !== "code" && (
         <span className="zoom-controls">
-          <button className="mini-btn" title="縮小 (Ctrl+-)" onClick={() => setZoom(zoom / 1.2)}>
+          <button className="mini-btn" title={t("zoom.out")} onClick={() => setZoom(zoom / 1.2)}>
             <Minus size={13} />
           </button>
-          <button className="zoom-value" title="100% に戻す (Ctrl+0)" onClick={() => setZoom(1)}>
+          <button className="zoom-value" title={t("zoom.reset")} onClick={() => setZoom(1)}>
             {Math.round(zoom * 100)}%
           </button>
-          <button className="mini-btn" title="拡大 (Ctrl++)" onClick={() => setZoom(zoom * 1.2)}>
+          <button className="mini-btn" title={t("zoom.in")} onClick={() => setZoom(zoom * 1.2)}>
             <Plus size={13} />
           </button>
-          <button className="mini-btn" title="全体を表示 (Ctrl+Shift+F)" onClick={requestFit}>
+          <button className="mini-btn" title={t("zoom.fit")} onClick={requestFit}>
             <Maximize size={13} />
           </button>
         </span>

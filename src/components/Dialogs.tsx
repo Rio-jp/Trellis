@@ -4,14 +4,16 @@ import { applyEdit, getText } from "../lib/editorBridge";
 import { newDocument } from "../lib/fileOps";
 import { findBlocks } from "../lib/plantuml/blocks";
 import { sanitizeSvg } from "../lib/plantuml/svgMap";
-import { TEMPLATE_CATEGORIES, TEMPLATES, templateCategory, type Template } from "../lib/plantuml/templates";
+import { getTemplates, TEMPLATE_CATEGORIES, TEMPLATE_CATEGORY_LABELS, templateCategory, type Template } from "../lib/plantuml/templates";
 import { clearRenderCache, forceRerender, renderBlock } from "../lib/renderService";
 import { configureEngine, engineStatus, isTauri, restartEngine, type EngineStatus } from "../lib/tauri";
-import { useApp } from "../store";
+import { MODES, useApp } from "../store";
+import { useLang, useT, type MessageKey } from "../lib/i18n";
 import { appVersion, checkForUpdates } from "../lib/updater";
 import { CommitInput, Field, Kbd, Select, Toggle } from "./ui";
 
 export function Modal(props: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
     window.addEventListener("keydown", onKey);
@@ -22,7 +24,7 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
       <div className={`modal ${props.wide ? "wide" : ""}`} role="dialog" aria-label={props.title}>
         <div className="modal-header">
           <h2>{props.title}</h2>
-          <button className="icon-btn" onClick={props.onClose} title="閉じる">
+          <button className="icon-btn" onClick={props.onClose} title={t("common.close")}>
             <X size={18} />
           </button>
         </div>
@@ -42,6 +44,7 @@ export function Dialogs() {
 }
 
 function TemplatePreview({ source }: { source: string }) {
+  const t = useT();
   const layout = useApp((s) => s.settings.layout);
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
@@ -67,25 +70,30 @@ function TemplatePreview({ source }: { source: string }) {
   return (
     <div className="template-render">
       <div ref={ref} className="template-render-svg" />
-      {state === "loading" && <span className="template-render-msg">描画中…</span>}
-      {state === "error" && <span className="template-render-msg">プレビューを表示できません</span>}
+      {state === "loading" && <span className="template-render-msg">{t("newDialog.rendering")}</span>}
+      {state === "error" && <span className="template-render-msg">{t("newDialog.previewFailed")}</span>}
     </div>
   );
 }
 
 function NewDialog({ onClose }: { onClose: () => void }) {
-  const blank = TEMPLATES.find((t) => t.id === "blank")!;
-  const [selected, setSelected] = useState<Template>(TEMPLATES.find((t) => t.id !== "blank")!);
+  const t = useT();
+  const templates = getTemplates(useLang());
+  const blank = templates.find((x) => x.id === "blank")!;
+  const [selectedId, setSelectedId] = useState(templates.find((x) => x.id !== "blank")!.id);
+  // Follows a language switch while the dialog is open (same id in both languages).
+  const selected = templates.find((x) => x.id === selectedId) ?? blank;
+  const setSelected = (x: Template) => setSelectedId(x.id);
   const [showCode, setShowCode] = useState(false);
 
-  const createNew = (t: Template = selected) => {
-    newDocument(t.source);
+  const createNew = (tpl: Template = selected) => {
+    newDocument(tpl.source);
     const app = useApp.getState();
     // A blank diagram keeps the current mode (the start screen works everywhere except code mode).
-    if (t.id === "blank") {
+    if (tpl.id === "blank") {
       if (app.mode === "code") app.setMode("visual");
     } else {
-      app.setMode(["class", "object", "sequence"].includes(t.type) ? "visual" : "split");
+      app.setMode(["class", "object", "sequence"].includes(tpl.type) ? "visual" : "split");
     }
     onClose();
   };
@@ -100,26 +108,26 @@ function NewDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title="新しい図" onClose={onClose} wide>
+    <Modal title={t("newDialog.title")} onClose={onClose} wide>
       <div className="template-layout">
         <div className="template-list">
           <button className="template-card blank" onClick={() => createNew(blank)}>
-            <span className="template-label">＋ 空の図</span>
-            <span className="template-desc">何もない状態から始める</span>
+            <span className="template-label">{t("newDialog.blank")}</span>
+            <span className="template-desc">{t("newDialog.blankDesc")}</span>
           </button>
           {TEMPLATE_CATEGORIES.map((cat) => (
             <section key={cat} className="template-section">
-              <h3>{cat}</h3>
+              <h3>{t(TEMPLATE_CATEGORY_LABELS[cat])}</h3>
               <div className="template-grid">
-                {TEMPLATES.filter((t) => t.id !== "blank" && templateCategory(t) === cat).map((t) => (
+                {templates.filter((x) => x.id !== "blank" && templateCategory(x) === cat).map((x) => (
                   <button
-                    key={t.id}
-                    className={`template-card ${selected.id === t.id ? "active" : ""}`}
-                    onClick={() => setSelected(t)}
-                    onDoubleClick={() => createNew(t)}
+                    key={x.id}
+                    className={`template-card ${selected.id === x.id ? "active" : ""}`}
+                    onClick={() => setSelected(x)}
+                    onDoubleClick={() => createNew(x)}
                   >
-                    <span className="template-label">{t.label}</span>
-                    <span className="template-desc">{t.description}</span>
+                    <span className="template-label">{x.label}</span>
+                    <span className="template-desc">{x.description}</span>
                   </button>
                 ))}
               </div>
@@ -130,16 +138,16 @@ function NewDialog({ onClose }: { onClose: () => void }) {
           <div className="template-preview-head">
             <b>{selected.label}</b>
             <button className="btn ghost" onClick={() => setShowCode(!showCode)}>
-              {showCode ? "図を表示" : "コードを表示"}
+              {showCode ? t("newDialog.showDiagram") : t("newDialog.showCode")}
             </button>
           </div>
           {showCode ? <pre>{selected.source}</pre> : <TemplatePreview source={selected.source} />}
           <div className="button-row end">
-            <button className="btn ghost" onClick={appendToCurrent} title="現在のファイルの末尾に新しい図として追加">
-              このファイルに追加
+            <button className="btn ghost" onClick={appendToCurrent} title={t("newDialog.appendTitle")}>
+              {t("newDialog.append")}
             </button>
             <button className="btn primary" onClick={() => createNew()}>
-              新しいタブで作成
+              {t("newDialog.create")}
             </button>
           </div>
         </div>
@@ -149,6 +157,7 @@ function NewDialog({ onClose }: { onClose: () => void }) {
 }
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const settings = useApp((s) => s.settings);
   const update = useApp((s) => s.updateSettings);
   const [status, setStatus] = useState<EngineStatus | null>(null);
@@ -156,7 +165,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   const refresh = () => {
     if (!isTauri) {
-      setStatusError("ブラウザ実行中のため確認できません");
+      setStatusError(t("settings.browserOnly"));
       return;
     }
     engineStatus().then(setStatus, (e) => setStatusError(String(e)));
@@ -164,38 +173,49 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   useEffect(refresh, []);
 
   return (
-    <Modal title="設定" onClose={onClose}>
+    <Modal title={t("settings.title")} onClose={onClose}>
       <div className="settings">
-        <div className="subsection-title">表示</div>
-        <Field label="テーマ">
+        <div className="subsection-title">{t("settings.display")}</div>
+        <Field label={t("settings.language")}>
+          <Select
+            value={settings.language}
+            options={[
+              { value: "auto", label: t("settings.languageAuto") },
+              { value: "ja", label: "日本語" },
+              { value: "en", label: "English" },
+            ]}
+            onChange={(v) => update({ language: v as typeof settings.language })}
+          />
+        </Field>
+        <Field label={t("settings.theme")}>
           <Select
             value={settings.uiTheme}
             options={[
-              { value: "system", label: "システムに合わせる" },
-              { value: "light", label: "ライト" },
-              { value: "dark", label: "ダーク" },
+              { value: "system", label: t("settings.themeSystem") },
+              { value: "light", label: t("settings.themeLight") },
+              { value: "dark", label: t("settings.themeDark") },
             ]}
             onChange={(v) => update({ uiTheme: v as typeof settings.uiTheme })}
           />
         </Field>
         <div className="field-pair">
-          <Field label="エディタの文字サイズ">
+          <Field label={t("settings.fontSize")}>
             <CommitInput value={String(settings.fontSize)} onCommit={(v) => update({ fontSize: Math.min(32, Math.max(9, Number(v) || 14)) })} />
           </Field>
-          <Field label="描画前の待ち時間 (ms)" hint="0 = リアルタイム">
+          <Field label={t("settings.debounce")} hint={t("settings.debounceHint")}>
             <CommitInput value={String(settings.debounceMs)} onCommit={(v) => update({ debounceMs: Math.min(3000, Math.max(0, Number(v) || 0)) })} />
           </Field>
         </div>
-        <Toggle label="エディタで折り返す" checked={settings.wordWrap} onChange={(v) => update({ wordWrap: v })} />
+        <Toggle label={t("settings.wordWrap")} checked={settings.wordWrap} onChange={(v) => update({ wordWrap: v })} />
 
-        <div className="subsection-title">描画エンジン</div>
-        <Field label="レイアウトエンジン" hint="クラス図などの配置計算">
+        <div className="subsection-title">{t("settings.engine")}</div>
+        <Field label={t("settings.layout")} hint={t("settings.layoutHint")}>
           <Select
             value={settings.layout}
             options={[
-              { value: "smetana", label: "内蔵 Smetana (最速・オフライン)" },
-              { value: "auto", label: "自動 (Graphviz があれば使用)" },
-              { value: "graphviz", label: "Graphviz (要インストール・描画ごとに外部プロセス起動)" },
+              { value: "smetana", label: t("settings.layoutSmetana") },
+              { value: "auto", label: t("settings.layoutAuto") },
+              { value: "graphviz", label: t("settings.layoutGraphviz") },
             ]}
             onChange={(v) => {
               update({ layout: v as typeof settings.layout });
@@ -203,7 +223,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             }}
           />
         </Field>
-        <Field label="Java の場所" hint="空欄なら自動検出">
+        <Field label={t("settings.java")} hint={t("settings.javaHint")}>
           <CommitInput
             value={settings.javaPath}
             placeholder="C:\\Program Files\\Java\\bin\\java.exe"
@@ -221,13 +241,13 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           {status && (
             <dl>
               <dt>Java</dt>
-              <dd className={status.java ? "" : "error-text"}>{status.java ?? "見つかりません — Java 11 以降が必要です"}</dd>
+              <dd className={status.java ? "" : "error-text"}>{status.java ?? t("settings.javaMissing")}</dd>
               <dt>PlantUML</dt>
-              <dd className={status.jar ? "" : "error-text"}>{status.jar ?? "plantuml.jar が見つかりません"}</dd>
+              <dd className={status.jar ? "" : "error-text"}>{status.jar ?? t("settings.jarMissing")}</dd>
               <dt>Graphviz</dt>
-              <dd>{status.graphviz ?? "なし (内蔵 Smetana を使用)"}</dd>
-              <dt>状態</dt>
-              <dd>{status.running ? "起動中" : "停止中"}</dd>
+              <dd>{status.graphviz ?? t("settings.graphvizNone")}</dd>
+              <dt>{t("settings.status")}</dt>
+              <dd>{status.running ? t("settings.running") : t("settings.stopped")}</dd>
             </dl>
           )}
           <button
@@ -238,15 +258,15 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
               setTimeout(refresh, 300);
             }}
           >
-            <RefreshCw size={14} /> エンジンを再起動
+            <RefreshCw size={14} /> {t("settings.restartEngine")}
           </button>
         </div>
 
-        <div className="subsection-title">更新</div>
-        <Toggle label="起動時に新しいバージョンを確認する" checked={settings.checkUpdates} onChange={(v) => update({ checkUpdates: v, skippedVersion: "" })} />
+        <div className="subsection-title">{t("settings.updates")}</div>
+        <Toggle label={t("settings.checkOnStartup")} checked={settings.checkUpdates} onChange={(v) => update({ checkUpdates: v, skippedVersion: "" })} />
         <div className="button-row">
           <button className="btn" onClick={() => checkForUpdates({ manual: true })}>
-            <RefreshCw size={14} /> 今すぐ確認
+            <RefreshCw size={14} /> {t("settings.checkNow")}
           </button>
         </div>
       </div>
@@ -254,71 +274,70 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const SHORTCUTS: Array<[string, string]> = [
-  ["Ctrl+1 / 2 / 3 / 4", "プレビュー / 分割 / コード / 直接編集"],
-  ["Ctrl+N", "新規"],
-  ["Ctrl+O", "開く"],
-  ["Ctrl+S / Ctrl+Shift+S", "保存 / 名前を付けて保存"],
-  ["Ctrl+E", "PNG 書き出し"],
-  ["Ctrl+Shift+C", "画像をクリップボードにコピー"],
-  ["Ctrl+Z / Ctrl+Y", "元に戻す / やり直す (全モード共通)"],
-  ["Ctrl+ホイール, Ctrl+ + / -", "拡大・縮小"],
-  ["Ctrl+0 / Ctrl+Shift+F", "100% / 全体表示"],
-  ["空白をドラッグ・中ボタン・Space+ドラッグ", "表示位置の移動"],
-  ["Delete", "選択した要素を削除 (直接編集)"],
-  ["F2 / ダブルクリック", "名前・ラベルをその場で編集"],
-  ["Esc", "ツール解除 / 選択解除"],
-  ["Ctrl+Space", "コード補完"],
-  ["Ctrl+F", "検索"],
+/** [keys, description]; a key starting with "shortcutKey." is a message key too. */
+const SHORTCUTS: Array<[string, MessageKey]> = [
+  ["Ctrl+1 / 2 / 3 / 4", "shortcut.modes"],
+  ["Ctrl+N", "shortcut.new"],
+  ["Ctrl+O", "shortcut.open"],
+  ["Ctrl+S / Ctrl+Shift+S", "shortcut.save"],
+  ["Ctrl+E", "shortcut.exportPng"],
+  ["Ctrl+Shift+C", "shortcut.copyImage"],
+  ["Ctrl+Z / Ctrl+Y", "shortcut.undo"],
+  ["shortcutKey.zoom", "shortcut.zoom"],
+  ["Ctrl+0 / Ctrl+Shift+F", "shortcut.fit"],
+  ["shortcutKey.pan", "shortcut.pan"],
+  ["Delete", "shortcut.delete"],
+  ["shortcutKey.rename", "shortcut.rename"],
+  ["Esc", "shortcut.esc"],
+  ["Ctrl+Space", "shortcut.complete"],
+  ["Ctrl+F", "shortcut.find"],
 ];
 
 function HelpDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [version, setVersion] = useState("");
   useEffect(() => {
     appVersion().then(setVersion, () => {});
   }, []);
   return (
-    <Modal title="Trellis の使い方" onClose={onClose}>
+    <Modal title={t("help.title")} onClose={onClose}>
       <div className="help">
         <div className="help-version">
-          <span>バージョン {version || "-"}</span>
+          <span>{t("help.version", { version: version || "-" })}</span>
           <button className="btn" onClick={() => checkForUpdates({ manual: true })}>
-            <RefreshCw size={14} /> 更新を確認
+            <RefreshCw size={14} /> {t("help.checkUpdates")}
           </button>
         </div>
         <p>
-          <b>Trellis</b> は PlantUML の図を GUI で組み立てるエディタです。すべての編集は PlantUML のソースとして保存されるので、
-          他のツールとそのまま共有できます。
+          {t("help.intro").split("{trellis}").map((part, i) => (
+            <span key={i}>
+              {i > 0 && <b>Trellis</b>}
+              {part}
+            </span>
+          ))}
         </p>
-        <h3>4 つのモード</h3>
+        <h3>{t("help.modes")}</h3>
         <ul>
-          <li>
-            <b>プレビュー</b> — 図だけを大きく表示
-          </li>
-          <li>
-            <b>分割</b> — 左にコード、右にプレビュー。図をクリックすると該当行へジャンプ
-          </li>
-          <li>
-            <b>コード</b> — コードに集中。補完・スニペット挿入あり
-          </li>
-          <li>
-            <b>直接編集</b> — 図を見ながらクリック・ドラッグで編集 (クラス図・オブジェクト図・シーケンス図)。その他の図も文字をクリックして編集可能
-          </li>
+          {MODES.map((m) => (
+            <li key={m.mode}>
+              <b>{t(m.label)}</b> — {t(`help.mode.${m.mode}` as MessageKey)}
+            </li>
+          ))}
         </ul>
-        <h3>ショートカット</h3>
+        <h3>{t("help.shortcuts")}</h3>
         <table className="shortcuts">
           <tbody>
             {SHORTCUTS.map(([k, v]) => (
               <tr key={k}>
                 <td>
-                  {k.split(" / ").map((part, i) => (
+                  {(k.startsWith("shortcutKey.") ? t(k as MessageKey) : k).split(" / ").map((part, i) => (
                     <span key={i}>
                       {i > 0 && " / "}
                       <Kbd>{part}</Kbd>
                     </span>
                   ))}
                 </td>
-                <td>{v}</td>
+                <td>{t(v)}</td>
               </tr>
             ))}
           </tbody>

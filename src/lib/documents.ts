@@ -8,6 +8,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { useApp, isTabDirty, type DocTab } from "../store";
 import { dropTabState, restoreTabState, stashTabState } from "./editorBridge";
 import { isTauri } from "./tauri";
+import { t } from "./i18n";
 
 const SESSION_KEY = "trellis.session";
 let nextId = 2;
@@ -21,7 +22,7 @@ function nextUntitled(docs: DocTab[]): number {
 
 export function tabTitle(tab: DocTab, livePath: string | null, activeId: string): string {
   const path = tab.id === activeId ? livePath : tab.path;
-  return path ? path.split(/[\\/]/).pop() ?? path : `無題-${tab.untitled}`;
+  return path ? path.split(/[\\/]/).pop() ?? path : t("doc.untitledN", { n: tab.untitled });
 }
 
 /** Writes the live (active) state back into the docs array. */
@@ -105,9 +106,9 @@ export function findTabByPath(path: string): DocTab | undefined {
 }
 
 async function confirmClose(name: string): Promise<boolean> {
-  const msg = `「${name}」の変更は保存されていません。破棄して閉じますか？`;
+  const msg = t("doc.confirmClose", { name });
   if (!isTauri) return window.confirm(msg);
-  return ask(msg, { title: "Trellis", kind: "warning", okLabel: "破棄して閉じる", cancelLabel: "キャンセル" });
+  return ask(msg, { title: "Trellis", kind: "warning", okLabel: t("doc.discardAndClose"), cancelLabel: t("common.cancel") });
 }
 
 export async function closeTab(id: string): Promise<boolean> {

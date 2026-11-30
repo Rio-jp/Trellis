@@ -4,6 +4,7 @@
  *  - the ends of a relation carry ● handles: drag one onto another class to re-attach it.
  */
 import { commit } from "../lib/actions";
+import { t } from "../lib/i18n";
 import { addRelation, updateRelation } from "../lib/plantuml/classEdits";
 import type { ClassModel, Relation } from "../lib/plantuml/classModel";
 import type { Selection } from "../lib/plantuml/lineEdits";
@@ -87,14 +88,14 @@ export function classHandles(model: ClassModel): HandleSpec {
       const ends = relationEnds(ctx, rel);
       if (!ends) return [];
       return [
-        { id: "from", ...ends.from, title: "ドラッグして接続元を変更", variant: "end" },
-        { id: "to", ...ends.to, title: "ドラッグして接続先を変更", variant: "end" },
+        { id: "from", ...ends.from, title: t("handle.relationFrom"), variant: "end" },
+        { id: "to", ...ends.to, title: t("handle.relationTo"), variant: "end" },
       ];
     }
     const e = entityOf(s);
     const r = e && entityRect(ctx, e.id);
     if (!r) return [];
-    const title = "ドラッグして別のクラスへ関係を引く";
+    const title = t("handle.newRelation");
     return [
       { id: "new:top", x: r.x + r.w / 2, y: r.y, title, variant: "connect" },
       { id: "new:right", x: r.x + r.w, y: r.y + r.h / 2, title, variant: "connect" },

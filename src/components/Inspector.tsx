@@ -38,6 +38,7 @@ import {
 import type { Selection } from "../lib/plantuml/lineEdits";
 import { addParticipantToBox, boxAt, boxMembers, moveToBox, unwrapBox, updateBox, wrapInBox } from "../lib/plantuml/boxEdits";
 import { DIAGRAM_LABELS, VISUAL_TYPES } from "../lib/plantuml/detect";
+import { localized, t } from "../lib/i18n";
 import {
   addMessage,
   addElse,
@@ -126,7 +127,7 @@ function PanelHeader(props: { title: string; subtitle?: string; info: DiagramInf
         {line !== null && (
           <button
             className="icon-btn"
-            title="コードで表示"
+            title={t("insp.showInCode")}
             onClick={() => {
               useApp.getState().setMode("split");
               setTimeout(() => revealLine(line), 0);
@@ -135,7 +136,7 @@ function PanelHeader(props: { title: string; subtitle?: string; info: DiagramInf
             <Code2 size={16} />
           </button>
         )}
-        <button className="icon-btn danger" title="削除 (Delete)" onClick={() => deleteSelection(props.info, selection)}>
+        <button className="icon-btn danger" title={t("insp.deleteTitle")} onClick={() => deleteSelection(props.info, selection)}>
           <Trash2 size={16} />
         </button>
       </div>
@@ -156,65 +157,65 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
 
   return (
     <>
-      <PanelHeader title={e.display} subtitle={kindLabel + (e.implicit ? " (未宣言)" : "")} info={info} />
+      <PanelHeader title={e.display} subtitle={kindLabel + (e.implicit ? t("insp.undeclared") : "")} info={info} />
       <div className="panel-body">
-        <Field label="名前">
+        <Field label={t("insp.name")}>
           <CommitInput value={e.id} {...focus} onCommit={(v) => commit(renameEntity(model, info.lines, e, v, { idOnly: true }))} />
         </Field>
         {e.decl.aliased && (
-          <Field label="表示名">
+          <Field label={t("insp.displayName")}>
             <CommitInput value={e.display} onCommit={(v) => commit(updateEntity(model, e, { display: v }))} />
           </Field>
         )}
-        <Field label="種類">
+        <Field label={t("insp.kind")}>
           <Select value={e.keyword.toLowerCase().replace(/\s+/g, " ")} options={kinds.map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updateEntity(model, e, { keyword: v }))} />
         </Field>
-        <Field label="ステレオタイプ" hint="<<…>>">
-          <CommitInput value={e.decl.stereotype} placeholder="例: Entity, Service" onCommit={(v) => commit(updateEntity(model, e, { stereotype: v }))} />
+        <Field label={t("insp.stereotype")} hint="<<…>>">
+          <CommitInput value={e.decl.stereotype} placeholder={t("insp.stereotypeExample")} onCommit={(v) => commit(updateEntity(model, e, { stereotype: v }))} />
         </Field>
-        <Field label="背景色">
+        <Field label={t("insp.background")}>
           <ColorField value={e.decl.color} onChange={(v) => commit(updateEntity(model, e, { color: v }))} />
         </Field>
         <PackageField model={model} info={info} sels={[{ type: "entity", id: e.id }]} current={entityPackage(model, e)} />
 
         <div className="subsection">
           <div className="subsection-title">
-            {isObject ? "フィールド" : "メンバー"}
+            {isObject ? t("insp.fields") : t("insp.members")}
             <span className="count">{memberCount}</span>
-            <span className="subsection-hint">ドラッグで並べ替え</span>
+            <span className="subsection-hint">{t("insp.dragToReorder")}</span>
           </div>
           <MemberList entity={e} members={e.members} info={info} activeMember={activeMember} />
           {e.extMembers.length > 0 && <MemberList entity={e} members={e.extMembers} info={info} activeMember={activeMember} />}
           <div className="button-row">
             {isObject ? (
-              <button className="btn" onClick={() => commit(addMember(model, e, e.kind === "map" ? "キー => 値" : "属性 = 値"))}>
-                <Plus size={14} /> フィールド
+              <button className="btn" onClick={() => commit(addMember(model, e, e.kind === "map" ? t("src.mapEntry") : t("src.objectField")))}>
+                <Plus size={14} /> {t("insp.field")}
               </button>
             ) : e.kind === "enum" ? (
               <button className="btn" onClick={() => commit(addMember(model, e, "VALUE"))}>
-                <Plus size={14} /> 値
+                <Plus size={14} /> {t("insp.value")}
               </button>
             ) : (
               <>
-                <button className="btn" onClick={() => commit(addMember(model, e, "+属性 : 型"))}>
-                  <Plus size={14} /> 属性
+                <button className="btn" onClick={() => commit(addMember(model, e, t("src.attribute")))}>
+                  <Plus size={14} /> {t("insp.attribute")}
                 </button>
-                <button className="btn" onClick={() => commit(addMember(model, e, "+操作() : void"))}>
-                  <Plus size={14} /> 操作
+                <button className="btn" onClick={() => commit(addMember(model, e, t("src.operation")))}>
+                  <Plus size={14} /> {t("insp.operation")}
                 </button>
-                <button className="btn ghost" onClick={() => commit(addMember(model, e, "--"))} title="区切り線">
+                <button className="btn ghost" onClick={() => commit(addMember(model, e, "--"))} title={t("insp.separator")}>
                   ―
                 </button>
               </>
             )}
           </div>
-          {!isObject && <div className="hint">可視性: + public / - private / # protected / ~ package。{"{static}"} {"{abstract}"} も使えます。</div>}
+          {!isObject && <div className="hint">{t("insp.visibilityHint")}</div>}
         </div>
 
         {related.length > 0 && (
           <div className="subsection">
             <div className="subsection-title">
-              関係<span className="count">{related.length}</span>
+              {t("insp.relations")}<span className="count">{related.length}</span>
             </div>
             {related.map((r) => (
               <button key={r.line} className="link-row" onClick={() => useApp.getState().select({ type: "relation", line: r.line })}>
@@ -243,24 +244,24 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
           <code>{rel.arrow}</code>
           <span className="rel-end">{rel.to}</span>
         </div>
-        <Field label="種類">
+        <Field label={t("insp.kind")}>
           <Select value={type} options={types.map((t) => ({ value: t, label: RELATION_LABELS[t] }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
         </Field>
-        <Field label="ラベル">
-          <CommitInput value={rel.label} placeholder="例: 所有する" onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />
+        <Field label={t("insp.label")}>
+          <CommitInput value={rel.label} placeholder={t("insp.relationLabelExample")} onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />
         </Field>
         <div className="field-pair">
-          <Field label={`多重度 (${rel.from}側)`}>
+          <Field label={t("insp.multiplicity", { name: rel.from })}>
             <CommitInput value={rel.fromCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { fromCard: v.trim() }))} />
           </Field>
-          <Field label={`多重度 (${rel.to}側)`}>
+          <Field label={t("insp.multiplicity", { name: rel.to })}>
             <CommitInput value={rel.toCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { toCard: v.trim() }))} />
           </Field>
         </div>
-        <Field label="線の色">
+        <Field label={t("insp.lineColor")}>
           <ColorField value={arrowColor(rel.arrow)} onChange={(v) => commit(updateRelation(rel, { arrow: setArrowColor(rel.arrow, v) }))} />
         </Field>
-        <Field label="接続先">
+        <Field label={t("insp.ends")}>
           <div className="field-pair">
             <Select
               value={rel.from}
@@ -275,7 +276,7 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
           </div>
         </Field>
         <button className="btn" onClick={() => commit(reverseRelation(rel))}>
-          <ArrowLeftRight size={14} /> 向きを反転
+          <ArrowLeftRight size={14} /> {t("insp.reverse")}
         </button>
       </div>
     </>
@@ -290,14 +291,14 @@ const packageKindLabel = (p: Package) => PACKAGE_KINDS.find((k) => k.keyword ===
 function PackageField(props: { model: ClassModel; info: DiagramInfo; sels: Selection[]; current: Package | null | undefined; exclude?: Package }) {
   const { model, info, sels, current, exclude } = props;
   const options = [
-    ...(current === undefined ? [{ value: "-", label: "(移動先を選ぶ)" }] : []),
-    { value: "", label: "(なし・最上位)" },
+    ...(current === undefined ? [{ value: "-", label: t("insp.chooseTarget") }] : []),
+    { value: "", label: t("insp.noPackage") },
     ...packageTree(model)
       .filter(({ p }) => !exclude || !isWithin(p, exclude))
       .map(({ p, depth }) => ({ value: String(p.line), label: `${"　".repeat(depth)}${p.display}` })),
   ];
   return (
-    <Field label="パッケージ" hint="ドラッグでも出し入れできます">
+    <Field label={t("insp.package")} hint={t("insp.packageHint")}>
       {model.packages.length > 0 && (
         <Select
           value={current === undefined ? "-" : current ? String(current.line) : ""}
@@ -307,7 +308,7 @@ function PackageField(props: { model: ClassModel; info: DiagramInfo; sels: Selec
       )}
       <div className="button-row">
         <button className="btn" onClick={() => commitAndFocus(wrapInPackage(model, info.lines, sels))}>
-          <Plus size={14} /> 新しいパッケージで囲む
+          <Plus size={14} /> {t("insp.wrapInNewPackage")}
         </button>
       </div>
     </Field>
@@ -322,35 +323,35 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
   const isObject = model.type === "object";
   return (
     <>
-      <PanelHeader title={pkg.display} subtitle={`${packageKindLabel(pkg)}・${isObject ? "オブジェクト" : "クラス"} ${total} 個`} info={info} />
+      <PanelHeader title={pkg.display} subtitle={t(isObject ? "insp.packageSubtitleObject" : "insp.packageSubtitleClass", { kind: packageKindLabel(pkg), count: total })} info={info} />
       <div className="panel-body">
-        <Field label={pkg.decl.aliased ? "表示名" : "名前"}>
+        <Field label={pkg.decl.aliased ? t("insp.displayName") : t("insp.name")}>
           <CommitInput value={pkg.display} {...focus} onCommit={(v) => commit(renamePackage(model, pkg, v))} />
         </Field>
-        <Field label="種類">
+        <Field label={t("insp.kind")}>
           <Select value={pkg.keyword.toLowerCase()} options={PACKAGE_KINDS.map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updatePackage(pkg, { keyword: v }))} />
         </Field>
-        <Field label="ステレオタイプ" hint="<<…>>">
-          <CommitInput value={pkg.decl.stereotype} placeholder="例: Layer" onCommit={(v) => commit(updatePackage(pkg, { stereotype: v }))} />
+        <Field label={t("insp.stereotype")} hint="<<…>>">
+          <CommitInput value={pkg.decl.stereotype} placeholder={t("insp.layerExample")} onCommit={(v) => commit(updatePackage(pkg, { stereotype: v }))} />
         </Field>
-        <Field label="背景色">
+        <Field label={t("insp.background")}>
           <ColorField value={pkg.decl.color} onChange={(v) => commit(updatePackage(pkg, { color: v }))} />
         </Field>
         <PackageField model={model} info={info} sels={[{ type: "package", line: pkg.line }]} current={packageAt(model, pkg.parent ?? -1) ?? null} exclude={pkg} />
 
         <div className="subsection">
           <div className="subsection-title">
-            中身<span className="count">{classes.length + subs.length}</span>
-            <span className="subsection-hint">クラスをドラッグして出し入れ</span>
+            {t("insp.contents")}<span className="count">{classes.length + subs.length}</span>
+            <span className="subsection-hint">{t("insp.dragClassesInOut")}</span>
           </div>
           <div className="chip-row">
             {subs.map((x) => (
-              <button key={`p${x.line}`} className="chip" title="このパッケージを選択" onClick={() => useApp.getState().select({ type: "package", line: x.line })}>
+              <button key={`p${x.line}`} className="chip" title={t("insp.selectPackage")} onClick={() => useApp.getState().select({ type: "package", line: x.line })}>
                 ▭ {x.display}
               </button>
             ))}
             {classes.map((e) => (
-              <button key={e.id} className="chip" title="このクラスを選択" onClick={() => useApp.getState().select({ type: "entity", id: e.id })}>
+              <button key={e.id} className="chip" title={t("insp.selectClass")} onClick={() => useApp.getState().select({ type: "entity", id: e.id })}>
                 {e.display}
               </button>
             ))}
@@ -358,15 +359,15 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
           <div className="button-row">
             {isObject ? (
               <button className="btn" onClick={() => commitAndFocus(addEntityToPackage(model, pkg, "object", "obj"))}>
-                <Plus size={14} /> オブジェクト
+                <Plus size={14} /> {t("insp.object")}
               </button>
             ) : (
               <>
                 <button className="btn" onClick={() => commitAndFocus(addEntityToPackage(model, pkg, "class", "Class"))}>
-                  <Plus size={14} /> クラス
+                  <Plus size={14} /> {t("insp.class")}
                 </button>
                 <button className="btn" onClick={() => commitAndFocus(addEntityToPackage(model, pkg, "interface", "Interface"))}>
-                  <Plus size={14} /> インタフェース
+                  <Plus size={14} /> {t("insp.interface")}
                 </button>
               </>
             )}
@@ -382,7 +383,7 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
                 useApp.getState().select(null);
               }}
             >
-              <X size={14} /> 枠を外す (中身は残す)
+              <X size={14} /> {t("insp.unwrapPackage")}
             </button>
             <button
               className="btn"
@@ -391,10 +392,10 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
                 useApp.getState().select(null);
               }}
             >
-              <Trash2 size={14} /> 中身ごと削除
+              <Trash2 size={14} /> {t("insp.deleteWithContents")}
             </button>
           </div>
-          <div className="hint">Delete キーでは枠だけを外します。中のクラスや関係は消えません。</div>
+          <div className="hint">{t("insp.packageDeleteHint")}</div>
         </div>
       </div>
     </>
@@ -407,12 +408,12 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
 function BoxField(props: { model: SequenceModel; ids: string[]; current: SeqBox | null | undefined; single?: Participant }) {
   const { model, ids, current, single } = props;
   const options = [
-    ...(current === undefined ? [{ value: "-", label: "(移動先を選ぶ)" }] : []),
-    { value: "", label: "(なし)" },
-    ...model.boxes.map((b) => ({ value: String(b.line), label: b.title || "(名前なし)" })),
+    ...(current === undefined ? [{ value: "-", label: t("insp.chooseTarget") }] : []),
+    { value: "", label: t("insp.none") },
+    ...model.boxes.map((b) => ({ value: String(b.line), label: b.title || t("insp.unnamed") })),
   ];
   return (
-    <Field label="グループ" hint="パッケージ・層などのまとまり (box)">
+    <Field label={t("insp.group")} hint={t("insp.groupHint")}>
       {single && model.boxes.length > 0 && (
         <Select
           value={current ? String(current.line) : ""}
@@ -422,7 +423,7 @@ function BoxField(props: { model: SequenceModel; ids: string[]; current: SeqBox 
       )}
       <div className="button-row">
         <button className="btn" onClick={() => commitAndFocus(wrapInBox(model, ids))}>
-          <Plus size={14} /> 新しいグループで囲む
+          <Plus size={14} /> {t("insp.wrapInNewGroup")}
         </button>
       </div>
     </Field>
@@ -434,32 +435,32 @@ function BoxPanel({ model, box, info }: { model: SequenceModel; box: SeqBox; inf
   const members = boxMembers(model, box);
   return (
     <>
-      <PanelHeader title={box.title || "(名前なし)"} subtitle={`グループ (box)・参加者 ${members.length} 人`} info={info} />
+      <PanelHeader title={box.title || t("insp.unnamed")} subtitle={t("insp.boxSubtitle", { count: members.length })} info={info} />
       <div className="panel-body">
-        <Field label="名前" hint="例: パッケージ名・層の名前">
-          <CommitInput value={box.title} {...focus} placeholder="例: 業務層" onCommit={(v) => commit(updateBox(box, { title: v.trim() }))} />
+        <Field label={t("insp.name")} hint={t("insp.boxNameHint")}>
+          <CommitInput value={box.title} {...focus} placeholder={t("insp.boxNameExample")} onCommit={(v) => commit(updateBox(box, { title: v.trim() }))} />
         </Field>
-        <Field label="背景色">
+        <Field label={t("insp.background")}>
           <ColorField value={box.color} onChange={(v) => commit(updateBox(box, { color: v }))} />
         </Field>
         <div className="subsection">
           <div className="subsection-title">
-            参加者<span className="count">{members.length}</span>
-            <span className="subsection-hint">参加者をドラッグして出し入れ</span>
+            {t("insp.participants")}<span className="count">{members.length}</span>
+            <span className="subsection-hint">{t("insp.dragParticipantsInOut")}</span>
           </div>
           <div className="chip-row">
             {members.map((p) => (
-              <button key={p.id} className="chip" title="この参加者を選択" onClick={() => useApp.getState().select({ type: "participant", id: p.id })}>
+              <button key={p.id} className="chip" title={t("insp.selectParticipant")} onClick={() => useApp.getState().select({ type: "participant", id: p.id })}>
                 {p.display}
               </button>
             ))}
           </div>
           <div className="button-row">
             <button className="btn" onClick={() => commitAndFocus(addParticipantToBox(model, box))}>
-              <Plus size={14} /> 参加者
+              <Plus size={14} /> {t("insp.participant")}
             </button>
-            <button className="btn" onClick={() => commitAndFocus(addParticipantToBox(model, box, "actor", "アクター"))}>
-              <Plus size={14} /> アクター
+            <button className="btn" onClick={() => commitAndFocus(addParticipantToBox(model, box, "actor", t("src.actor")))}>
+              <Plus size={14} /> {t("insp.actor")}
             </button>
           </div>
         </div>
@@ -471,9 +472,9 @@ function BoxPanel({ model, box, info }: { model: SequenceModel; box: SeqBox; inf
               useApp.getState().select(null);
             }}
           >
-            <X size={14} /> 枠を外す (参加者は残す)
+            <X size={14} /> {t("insp.unwrapBox")}
           </button>
-          <div className="hint">Delete キーでも枠だけを外せます。参加者やメッセージは消えません。</div>
+          <div className="hint">{t("insp.boxDeleteHint")}</div>
         </div>
       </div>
     </>
@@ -488,34 +489,34 @@ function ParticipantPanel({ model, p, info }: { model: SequenceModel; p: Partici
     <>
       <PanelHeader title={p.display} subtitle={PARTICIPANT_LABELS[p.kind] ?? p.kind} info={info} />
       <div className="panel-body">
-        <Field label="名前 (ID)">
+        <Field label={t("insp.nameId")}>
           <CommitInput value={p.id} {...focus} onCommit={(v) => commit(renameParticipant(model, info.lines, p, v, { idOnly: true }))} />
         </Field>
-        <Field label="表示名">
+        <Field label={t("insp.displayName")}>
           <CommitInput value={p.display} onCommit={(v) => commit(updateParticipant(model, p, { display: v }))} />
         </Field>
-        <Field label="種類">
+        <Field label={t("insp.kind")}>
           <Select value={p.kind} options={PARTICIPANT_KINDS.map((k) => ({ value: k, label: PARTICIPANT_LABELS[k] }))} onChange={(v) => commit(updateParticipant(model, p, { kind: v }))} />
         </Field>
-        <Field label="ステレオタイプ">
+        <Field label={t("insp.stereotype")}>
           <CommitInput value={p.decl.stereotype} onCommit={(v) => commit(updateParticipant(model, p, { stereotype: v }))} />
         </Field>
-        <Field label="色">
+        <Field label={t("insp.color")}>
           <ColorField value={p.decl.color} onChange={(v) => commit(updateParticipant(model, p, { color: v }))} />
         </Field>
         <BoxField model={model} ids={[p.id]} current={boxOf(model, p)} single={p} />
-        <Field label="並び順">
+        <Field label={t("insp.order")}>
           <div className="button-row">
             <button className="btn" disabled={idx <= 0} onClick={() => commit(moveParticipant(model, p, -1))}>
-              <ArrowLeft size={14} /> 左へ
+              <ArrowLeft size={14} /> {t("insp.left")}
             </button>
             <button className="btn" disabled={idx >= model.participants.length - 1} onClick={() => commit(moveParticipant(model, p, 1))}>
-              右へ <ArrowRight size={14} />
+              {t("insp.right")} <ArrowRight size={14} />
             </button>
           </div>
         </Field>
         {others.length > 0 && (
-          <Field label="メッセージを送る">
+          <Field label={t("insp.sendMessage")}>
             <div className="chip-row">
               {others.map((q) => (
                 <button key={q.id} className="chip" onClick={() => commit(addMessage(model, p.id, q.id))}>
@@ -523,7 +524,7 @@ function ParticipantPanel({ model, p, info }: { model: SequenceModel; p: Partici
                 </button>
               ))}
               <button className="chip" onClick={() => commit(addMessage(model, p.id, p.id))}>
-                ↻ 自分
+                {t("insp.self")}
               </button>
             </div>
           </Field>
@@ -537,15 +538,15 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   const idx = model.messages.indexOf(msg);
   const options = model.participants.map((p) => ({ value: p.id, label: p.display }));
   // PlantUML: `[` only works as a sender (from the left edge), `]` only as a receiver.
-  const externalFrom = [{ value: "[", label: "外部 (左端から)" }];
-  const externalTo = [{ value: "]", label: "外部 (右端へ)" }];
+  const externalFrom = [{ value: "[", label: t("insp.externalFrom") }];
+  const externalTo = [{ value: "]", label: t("insp.externalTo") }];
   const arrowOptions = MESSAGE_STYLES.map((s) => ({ value: s.arrow, label: s.label }));
   if (msg.kind === "return") {
     return (
       <>
-        <PanelHeader title="return" subtitle="直前の呼び出しへの応答" info={info} />
+        <PanelHeader title="return" subtitle={t("insp.returnSubtitle")} info={info} />
         <div className="panel-body">
-          <Field label="ラベル">
+          <Field label={t("insp.label")}>
             <CommitInput value={msg.label} onCommit={(v) => commit(updateMessage(msg, { label: v.trim() }))} />
           </Field>
         </div>
@@ -554,52 +555,52 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   }
   return (
     <>
-      <PanelHeader title={msg.label || "(ラベルなし)"} subtitle={`${msg.from} ${msg.arrow} ${msg.to}`} info={info} />
+      <PanelHeader title={msg.label || t("insp.noLabel")} subtitle={`${msg.from} ${msg.arrow} ${msg.to}`} info={info} />
       <div className="panel-body">
-        <Field label="ラベル">
-          <CommitInput value={msg.label} placeholder="メッセージ名" onCommit={(v) => commit(updateMessage(msg, { label: v.trim() }))} />
+        <Field label={t("insp.label")}>
+          <CommitInput value={msg.label} placeholder={t("insp.messageName")} onCommit={(v) => commit(updateMessage(msg, { label: v.trim() }))} />
         </Field>
         <div className="field-pair">
-          <Field label="送信元">
+          <Field label={t("insp.sender")}>
             <Select value={msg.from} options={[...options, ...externalFrom]} onChange={(v) => commit(updateMessage(msg, { from: v }))} />
           </Field>
-          <Field label="送信先">
+          <Field label={t("insp.receiver")}>
             <Select value={msg.to} options={[...options, ...externalTo]} onChange={(v) => commit(updateMessage(msg, { to: v }))} />
           </Field>
         </div>
-        <Field label="矢印">
+        <Field label={t("insp.arrow")}>
           <Select value={msg.arrow} options={arrowOptions} onChange={(v) => commit(updateMessage(msg, { arrow: v }))} />
         </Field>
-        <Field label="活性化">
+        <Field label={t("insp.activation")}>
           <Select
             value={msg.activation}
             options={[
-              { value: "", label: "なし" },
-              { value: "++", label: "++ 送信先を活性化" },
-              { value: "--", label: "-- 送信元を非活性化" },
-              { value: "**", label: "** 送信先を生成" },
-              { value: "!!", label: "!! 送信先を破棄" },
+              { value: "", label: t("insp.activationNone") },
+              { value: "++", label: t("insp.activationOn") },
+              { value: "--", label: t("insp.activationOff") },
+              { value: "**", label: t("insp.activationCreate") },
+              { value: "!!", label: t("insp.activationDestroy") },
             ]}
             onChange={(v) => commit(updateMessage(msg, { activation: v }))}
           />
         </Field>
-        <Field label="順序">
+        <Field label={t("insp.sequenceOrder")}>
           <div className="button-row">
             <button className="btn" disabled={idx <= 0} onClick={() => commit(moveMessage(model, info.lines, msg, -1))}>
-              <ArrowUp size={14} /> 上へ
+              <ArrowUp size={14} /> {t("insp.up")}
             </button>
             <button className="btn" disabled={idx >= model.messages.length - 1} onClick={() => commit(moveMessage(model, info.lines, msg, 1))}>
-              <ArrowDown size={14} /> 下へ
+              <ArrowDown size={14} /> {t("insp.down")}
             </button>
             <button className="btn" onClick={() => commit(updateMessage(msg, { from: msg.to, to: msg.from }))}>
-              <ArrowLeftRight size={14} /> 反転
+              <ArrowLeftRight size={14} /> {t("insp.flip")}
             </button>
           </div>
         </Field>
-        <Field label="複合フラグメントで囲む">
+        <Field label={t("insp.wrapInCombinedFragment")}>
           <div className="chip-row">
             {(Object.keys(FRAGMENT_LABELS) as FragmentKind[]).map((k) => (
-              <button key={k} className="chip" title={FRAGMENT_LABELS[k]} onClick={() => commit(wrapInFragment(info.lines, msg.line, msg.line, k, k === "loop" ? "繰り返し" : k === "group" ? "グループ" : "条件"))}>
+              <button key={k} className="chip" title={FRAGMENT_LABELS[k]} onClick={() => commit(wrapInFragment(info.lines, msg.line, msg.line, k, k === "loop" ? t("src.loopCondition") : k === "group" ? t("src.group") : t("src.condition")))}>
                 {k}
               </button>
             ))}
@@ -615,12 +616,12 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
 function LinePanel({ line, info }: { line: number; info: DiagramInfo }) {
   return (
     <>
-      <PanelHeader title={`${line + 1} 行目`} subtitle="ソースを直接編集" info={info} />
+      <PanelHeader title={t("insp.lineN", { line: line + 1 })} subtitle={t("insp.editSource")} info={info} />
       <div className="panel-body">
-        <Field label="内容">
+        <Field label={t("insp.content")}>
           <CommitInput value={info.lines[line]} mono multiline onCommit={(v) => commit({ edits: [{ kind: "replace", line, text: v.replace(/\n/g, " ") }], select: { type: "line", line } })} />
         </Field>
-        <div className="hint">Ctrl+Enter で確定。図の中の文字をダブルクリックしても編集できます。</div>
+        <div className="hint">{t("insp.lineHint")}</div>
       </div>
     </>
   );
@@ -632,11 +633,11 @@ function Overview({ info }: { info: DiagramInfo }) {
   if (isEmptyDiagram(info)) {
     return (
       <div className="panel-body overview">
-        <div className="overview-type">まだ何もありません</div>
+        <div className="overview-type">{t("insp.emptyTitle")}</div>
         <ul className="tips">
-          <li>中央の「何を作りますか？」から図の種類を選ぶと、ひな形が入ります</li>
-          <li>左のパレットから部品をクリックして追加することもできます</li>
-          <li>キャンバスを右クリックすると、その場で追加できる部品が出ます</li>
+          <li>{t("insp.emptyTip1")}</li>
+          <li>{t("insp.emptyTip2")}</li>
+          <li>{t("insp.emptyTip3")}</li>
         </ul>
       </div>
     );
@@ -647,38 +648,38 @@ function Overview({ info }: { info: DiagramInfo }) {
       {m && m.type !== "sequence" && (
         <div className="stats">
           <span>
-            <b>{m.entities.length}</b> 要素
+            <Stat text={t("insp.statElements", { count: m.entities.length })} />
           </span>
           <span>
-            <b>{m.relations.length}</b> 関係
+            <Stat text={t("insp.statRelations", { count: m.relations.length })} />
           </span>
         </div>
       )}
       {m?.type === "sequence" && (
         <div className="stats">
           <span>
-            <b>{m.participants.length}</b> 参加者
+            <Stat text={t("insp.statParticipants", { count: m.participants.length })} />
           </span>
           <span>
-            <b>{m.messages.length}</b> メッセージ
+            <Stat text={t("insp.statMessages", { count: m.messages.length })} />
           </span>
         </div>
       )}
       <ul className="tips">
         {supported ? (
           <>
-            <li>図の要素をクリックして選択、ダブルクリックで名前を編集、右クリックでメニュー</li>
-            <li>左のパレットから要素を追加</li>
-            <li>関係・メッセージはツールを選んで要素間をドラッグ</li>
-            <li>Delete で削除、Ctrl+Z で元に戻す</li>
+            <li>{t("insp.tipVisual1")}</li>
+            <li>{t("insp.tipVisual2")}</li>
+            <li>{t("insp.tipVisual3")}</li>
+            <li>{t("insp.tipVisual4")}</li>
           </>
         ) : (
           <>
-            <li>この図は文字をクリックすると、対応するソース行を編集できます</li>
-            <li>左のパレットから要素の雛形を追加できます</li>
+            <li>{t("insp.tipText1")}</li>
+            <li>{t("insp.tipText2")}</li>
           </>
         )}
-        <li>ホイール+Ctrl で拡大縮小、空白をドラッグで移動</li>
+        <li>{t("insp.tipZoom")}</li>
       </ul>
     </div>
   );
@@ -701,7 +702,7 @@ function MemberList(props: { entity: Entity; members: Member[]; info: DiagramInf
           <div key={`${mem.line}:${i}`} className="member-slot">
             {sort.markerBefore(i) && <div className="sort-marker" />}
             <div {...item} className={`member-row ${kind} ${props.activeMember === mem.line ? "active" : ""} ${item.className}`}>
-              <span className="drag-handle" title="ドラッグで並べ替え">
+              <span className="drag-handle" title={t("insp.dragToReorder")}>
                 <GripVertical size={13} />
               </span>
               <span className="member-kind" title={kind}>
@@ -713,7 +714,7 @@ function MemberList(props: { entity: Entity; members: Member[]; info: DiagramInf
                 onCommit={(v) => (v.trim() ? commit(updateMember(info.lines, e, mem, v.trim())) : commit(deleteMember(e, mem)))}
               />
               <div className="row-actions">
-                <button className="mini-btn danger" title="削除" onClick={() => commit(deleteMember(e, mem))}>
+                <button className="mini-btn danger" title={t("insp.delete")} onClick={() => commit(deleteMember(e, mem))}>
                   <X size={13} />
                 </button>
               </div>
@@ -728,7 +729,28 @@ function MemberList(props: { entity: Entity; members: Member[]; info: DiagramInf
 
 // ------------------------------------------------------------------ multi
 
-const SEL_LABELS: Record<string, string> = { package: "パッケージ", entity: "要素", relation: "関係", participant: "参加者", message: "メッセージ", member: "メンバー", line: "行" };
+const SEL_LABELS: Readonly<Record<string, string>> = localized({
+  package: "selType.package",
+  entity: "selType.entity",
+  relation: "selType.relation",
+  participant: "selType.participant",
+  message: "selType.message",
+  member: "selType.member",
+  line: "selType.line",
+});
+
+/** "12 elements" with the number in bold (the number is wherever the message puts it). */
+function Stat({ text }: { text: string }) {
+  const m = /^(\D*)(\d+)(.*)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      {m[1]}
+      <b>{m[2]}</b>
+      {m[3]}
+    </>
+  );
+}
 
 function MultiPanel({ info }: { info: DiagramInfo }) {
   const multi = useApp((s) => s.multi);
@@ -739,7 +761,7 @@ function MultiPanel({ info }: { info: DiagramInfo }) {
   const nameOf = (s: (typeof multi)[number]): string => {
     if (s.type === "entity" || s.type === "participant") return s.id;
     if (s.type === "package" && m && m.type !== "sequence") return packageAt(m, s.line)?.display ?? "";
-    if (s.type === "package" && m?.type === "sequence") return boxAt(m, s.line)?.title || "グループ";
+    if (s.type === "package" && m?.type === "sequence") return boxAt(m, s.line)?.title || t("src.group");
     if (s.type === "relation" && m && m.type !== "sequence") {
       const r = m.relations.find((x) => x.line === s.line);
       return r ? `${r.from} ${r.arrow} ${r.to}` : "";
@@ -748,27 +770,27 @@ function MultiPanel({ info }: { info: DiagramInfo }) {
       const x = m.messages.find((y) => y.line === s.line);
       return x ? `${x.from} → ${x.to} : ${x.label}` : "";
     }
-    return `${s.line + 1} 行目`;
+    return t("insp.lineN", { line: s.line + 1 });
   };
   return (
     <>
       <div className="panel-header">
         <div>
-          <div className="panel-title">{multi.length} 個を選択中</div>
+          <div className="panel-title">{t("insp.selectedCount", { count: multi.length })}</div>
           <div className="panel-subtitle">{[...counts].map(([t, n]) => `${SEL_LABELS[t] ?? t} ${n}`).join(" / ")}</div>
         </div>
         <div className="panel-actions">
-          <button className="icon-btn danger" title="まとめて削除 (Delete)" onClick={() => deleteSelection(info, null)}>
+          <button className="icon-btn danger" title={t("insp.deleteAll")} onClick={() => deleteSelection(info, null)}>
             <Trash2 size={16} />
           </button>
         </div>
       </div>
       <div className="panel-body">
-        <Field label={hasShapes ? "色 (要素は背景色・線は線の色)" : "線の色"}>
+        <Field label={hasShapes ? t("insp.colorMixed") : t("insp.lineColor")}>
           <ColorField value="" onChange={(v) => commit(colorMany(m, multi, v))} />
         </Field>
         {m?.type === "sequence" && multi.some((s) => s.type === "message") && (
-          <Field label="フラグメントで囲む" hint={`メッセージ ${multi.filter((s) => s.type === "message").length} 件`}>
+          <Field label={t("insp.wrapInFragment")} hint={t("insp.messageCount", { count: multi.filter((s) => s.type === "message").length })}>
             <div className="chip-row">
               {(Object.keys(FRAGMENT_LABELS) as FragmentKind[]).map((k) => (
                 <button
@@ -800,21 +822,21 @@ function MultiPanel({ info }: { info: DiagramInfo }) {
           <PackageField model={m} info={info} sels={multi.filter((s) => s.type === "entity" || s.type === "package")} current={undefined} />
         )}
         {hasShapes && (
-          <Field label="ステレオタイプ" hint="まとめて設定">
-            <CommitInput value="" placeholder="例: Entity" onCommit={(v) => commit(stereotypeMany(m, multi, v.trim()))} />
+          <Field label={t("insp.stereotype")} hint={t("insp.setAll")}>
+            <CommitInput value="" placeholder={t("insp.entityExample")} onCommit={(v) => commit(stereotypeMany(m, multi, v.trim()))} />
           </Field>
         )}
         <div className="subsection">
-          <div className="subsection-title">選択中の項目</div>
+          <div className="subsection-title">{t("insp.selectedItems")}</div>
           <div className="chip-row">
             {multi.map((s) => (
-              <button key={selKey(s)} className="chip" title="この項目だけを選択" onClick={() => useApp.getState().select(s)}>
+              <button key={selKey(s)} className="chip" title={t("insp.selectOnly")} onClick={() => useApp.getState().select(s)}>
                 {nameOf(s)}
               </button>
             ))}
           </div>
         </div>
-        <div className="hint">Ctrl+クリックで追加・解除、空白をドラッグで範囲選択、Ctrl+A ですべて選択できます。</div>
+        <div className="hint">{t("insp.multiHint")}</div>
       </div>
     </>
   );
@@ -832,22 +854,22 @@ function NotePanel({ note, info }: { note: Note; info: DiagramInfo }) {
   const onMessage = sequence && !note.target && (note.position === "left" || note.position === "right");
   const attached = note.position !== "floating" && note.position !== "across" && note.position !== "link";
   const subtitle = onMessage
-    ? `直前のメッセージの${NOTE_POSITION_LABELS[note.position]}`
+    ? t("insp.noteOnMessage", { position: NOTE_POSITION_LABELS[note.position] })
     : attached
-      ? `${note.target} の${NOTE_POSITION_LABELS[note.position]}`
+      ? t("insp.noteOnTarget", { target: note.target, position: NOTE_POSITION_LABELS[note.position] })
       : NOTE_POSITION_LABELS[note.position];
   const targetOptions = [
-    ...(sequence && note.position !== "over" ? [{ value: "", label: "(直前のメッセージ)" }] : []),
+    ...(sequence && note.position !== "over" ? [{ value: "", label: t("insp.previousMessage") }] : []),
     ...targets.map((t) => ({ value: t, label: t })),
   ];
   return (
     <>
-      <PanelHeader title="ノート" subtitle={subtitle} info={info} />
+      <PanelHeader title={t("insp.note")} subtitle={subtitle} info={info} />
       <div className="panel-body">
-        <Field label="内容" hint="Ctrl+Enter で確定">
-          <CommitInput value={note.text} multiline {...focus} onCommit={(v) => commit(updateNote(note, { text: v.trim() || "メモ" }, opts))} />
+        <Field label={t("insp.content")} hint={t("insp.ctrlEnter")}>
+          <CommitInput value={note.text} multiline {...focus} onCommit={(v) => commit(updateNote(note, { text: v.trim() || t("src.note") }, opts))} />
         </Field>
-        <Field label="位置">
+        <Field label={t("insp.position")}>
           <Select
             value={note.position}
             options={positions.map((p) => ({ value: p, label: NOTE_POSITION_LABELS[p] }))}
@@ -861,11 +883,11 @@ function NotePanel({ note, info }: { note: Note; info: DiagramInfo }) {
           />
         </Field>
         {attached && (
-          <Field label="付ける相手">
+          <Field label={t("insp.attachTo")}>
             <Select value={note.target} options={targetOptions} onChange={(v) => commit(updateNote(note, { target: v }, opts))} />
           </Field>
         )}
-        <Field label="背景色">
+        <Field label={t("insp.background")}>
           <ColorField value={note.color} onChange={(v) => commit(updateNote(note, { color: v }, opts))} />
         </Field>
       </div>
@@ -880,23 +902,23 @@ function FragmentPanel({ fragment: f, info }: { fragment: Fragment; info: Diagra
   const inside = m.messages.filter((x) => x.line > f.line && x.line < f.endLine).length;
   return (
     <>
-      <PanelHeader title={`${f.keyword} ${f.label}`.trim()} subtitle={`複合フラグメント・メッセージ ${inside} 件`} info={info} />
+      <PanelHeader title={`${f.keyword} ${f.label}`.trim()} subtitle={t("insp.fragmentSubtitle", { count: inside })} info={info} />
       <div className="panel-body">
-        <Field label="種類">
+        <Field label={t("insp.kind")}>
           <Select
             value={f.keyword}
             options={(Object.keys(FRAGMENT_LABELS) as FragmentKind[]).map((k) => ({ value: k, label: FRAGMENT_LABELS[k] }))}
             onChange={(v) => commit(updateFragment(f, { keyword: v }))}
           />
         </Field>
-        <Field label="ラベル (条件)">
-          <CommitInput value={f.label} placeholder="例: 在庫あり" onCommit={(v) => commit(updateFragment(f, { label: v.trim() }))} />
+        <Field label={t("insp.labelCondition")}>
+          <CommitInput value={f.label} placeholder={t("insp.conditionExample")} onCommit={(v) => commit(updateFragment(f, { label: v.trim() }))} />
         </Field>
         {(f.keyword === "alt" || f.keyword === "par") && (
-          <Field label="分岐 (else)" hint={`${f.elses.length + 1} 分岐`}>
+          <Field label={t("insp.branches")} hint={t("insp.branchCount", { count: f.elses.length + 1 })}>
             <div className="button-row">
               <button className="btn" onClick={() => commit(addElse(f))}>
-                <Plus size={14} /> else を追加
+                <Plus size={14} /> {t("insp.addElse")}
               </button>
             </div>
           </Field>
@@ -906,9 +928,9 @@ function FragmentPanel({ fragment: f, info }: { fragment: Fragment; info: Diagra
             commit(unwrapFragment(info.lines, f));
             useApp.getState().select(null);
           }}>
-            <X size={14} /> 枠を外す (中のメッセージは残す)
+            <X size={14} /> {t("insp.unwrapFragment")}
           </button>
-          <div className="hint">Delete キーでも枠だけを外せます。中のメッセージや入れ子のフラグメントは消えません。</div>
+          <div className="hint">{t("insp.fragmentDeleteHint")}</div>
         </div>
       </div>
     </>

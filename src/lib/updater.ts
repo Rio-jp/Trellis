@@ -10,6 +10,7 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { useApp } from "../store";
 import { anyDirty, saveSession } from "./documents";
+import { t } from "./i18n";
 import { isTauri } from "./tauri";
 
 export interface UpdateInfo {
@@ -63,7 +64,7 @@ export async function checkForUpdates(opts: { manual?: boolean } = {}): Promise<
   const { settings } = useApp.getState();
   if (!opts.manual && !settings.checkUpdates) return;
   if (!isTauri && !mock) {
-    if (opts.manual) useUpdate.setState({ status: "error", error: "ブラウザ実行中は更新を確認できません", open: true });
+    if (opts.manual) useUpdate.setState({ status: "error", error: t("update.browser"), open: true });
     return;
   }
   useUpdate.setState({ status: "checking", error: null, ...(opts.manual ? { open: true } : {}) });
@@ -91,8 +92,8 @@ export async function checkForUpdates(opts: { manual?: boolean } = {}): Promise<
 /** Downloads and installs the update, then restarts the app. */
 export async function installUpdate(): Promise<void> {
   if (anyDirty()) {
-    const msg = "保存されていない変更があるタブがあります。破棄して更新しますか？\n(更新前に保存する場合は「キャンセル」を選んでください)";
-    const ok = isTauri ? await ask(msg, { title: "Trellis の更新", kind: "warning", okLabel: "破棄して更新", cancelLabel: "キャンセル" }) : window.confirm(msg);
+    const msg = t("update.confirmDiscard");
+    const ok = isTauri ? await ask(msg, { title: t("update.confirmTitle"), kind: "warning", okLabel: t("update.discardAndUpdate"), cancelLabel: t("common.cancel") }) : window.confirm(msg);
     if (!ok) return;
   }
   saveSession();
@@ -106,7 +107,7 @@ export async function installUpdate(): Promise<void> {
       useUpdate.setState({ status: "installing" });
       return;
     }
-    if (!pending) throw new Error("更新情報がありません。もう一度確認してください。");
+    if (!pending) throw new Error(t("update.noPending"));
     await pending.downloadAndInstall((ev) => {
       if (ev.event === "Started") useUpdate.setState({ total: ev.data.contentLength ?? null });
       else if (ev.event === "Progress") useUpdate.setState((s) => ({ downloaded: s.downloaded + ev.data.chunkLength }));
