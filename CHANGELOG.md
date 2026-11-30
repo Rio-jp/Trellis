@@ -5,6 +5,17 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.3.1] - 2026-11-30
+
+### Improved
+
+- Redesigned Settings: sections in a sidebar, a short explanation for every option, and one-click choices for language, theme, and redraw timing. You can now pick a custom `java.exe` with a Browse button
+- Redesigned Help: Basics and Shortcuts tabs, with shortcuts grouped by File, Edit, and View
+
+### Fixed
+
+- When you added a class from the palette while another element was selected, the default name was not selected, so typing appended to it (for example "ClassLoan")
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
