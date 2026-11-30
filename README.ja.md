@@ -15,7 +15,7 @@
 
 [公式サイト](https://rio-jp.github.io/Trellis/) ・ [ダウンロード](https://github.com/Rio-jp/Trellis/releases/latest) ・ [更新履歴](CHANGELOG.ja.md) ・ [English](README.md)
 
-<img src="docs/images/direct-edit.png" alt="クラス図を直接編集しているところ。中央の図でクラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる" width="900">
+<img src="docs/images/ja/direct-edit.png" alt="クラス図を直接編集しているところ。中央の図でクラスを選ぶと、右のパネルで名前・種類・色・メンバーを編集できる" width="900">
 
 </div>
 
@@ -29,7 +29,8 @@ Trellis では、図そのものをクリック・ドラッグして編集する
 - **図の上で直接編集** — クラス図・オブジェクト図・シーケンス図は、要素の追加、名前の変更、関係を引く、並べ替えまでマウスでできます
 - **ソースが唯一の正** — GUI の操作はすべてソースの編集として記録されます。手でコードを書き換えても GUI がすぐ追従し、Undo/Redo も共通です
 - **保存されるのはふつうの `.puml`** — 既存のリポジトリ、ドキュメント、CI にそのまま入れられます。独自形式に閉じ込めません
-- **完全オフラインで高速** — PlantUML 本体（MIT 版）を同梱し、常駐させて描画します。小さな図なら 10 ms 前後で再描画します
+- **ほかに何も入れなくていい** — PlantUML 本体（MIT 版）と Java を同梱。完全オフラインで動き、小さな図なら 10 ms 前後で再描画します
+- **日本語・英語の画面** — OS の言語に合わせて表示し、設定で切り替えられます
 
 ## スクリーンショット
 
@@ -37,24 +38,24 @@ Trellis では、図そのものをクリック・ドラッグして編集する
 
 要素ごとに「属性を追加」「ノートを付ける」「ここから関係を引く」「色」などをその場で実行できます。
 
-<img src="docs/images/context-menu.png" alt="クラスを右クリックしたメニュー。名前の変更、属性・操作の追加、ノート、関係、パッケージで囲む、背景色、削除が並ぶ" width="900">
+<img src="docs/images/ja/context-menu.png" alt="クラスを右クリックしたメニュー。名前の変更、属性・操作の追加、ノート、関係、パッケージで囲む、背景色、削除が並ぶ" width="900">
 
 ### シーケンス図：メッセージもグループもマウスで
 
 ツールを選んで参加者の間をドラッグするとメッセージを追加できます。参加者やメッセージはドラッグで並べ替えられ、ループや条件分岐（複合フラグメント）もワンクリックで囲めます。
 
-<img src="docs/images/sequence-edit.png" alt="シーケンス図の直接編集。左に参加者・メッセージ・複合フラグメントのパレット、右に選択中のメッセージのプロパティ" width="900">
+<img src="docs/images/ja/sequence-edit.png" alt="シーケンス図の直接編集。左に参加者・メッセージ・複合フラグメントのパレット、右に選択中のメッセージのプロパティ" width="900">
 
 ### 分割表示：コードと図を並べて
 
 左でコードを書くと右の図がすぐ更新されます。図をクリックすると該当行へジャンプします。
 
-<img src="docs/images/split-view.png" alt="左に PlantUML のコード、右に描画されたシーケンス図を並べた分割表示" width="900">
+<img src="docs/images/ja/split-view.png" alt="左に PlantUML のコード、右に描画されたシーケンス図を並べた分割表示" width="900">
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/new-diagram.png" alt="新しい図のダイアログ。カテゴリ別のサンプル一覧と、選んだサンプルの実際の図のプレビュー"></td>
-<td width="50%"><img src="docs/images/style-panel.png" alt="スタイルパネル。テーマ、レイアウト方向、線の形、手書き風、色、フォントなどを GUI で設定できる"></td>
+<td width="50%"><img src="docs/images/ja/new-diagram.png" alt="新しい図のダイアログ。カテゴリ別のサンプル一覧と、選んだサンプルの実際の図のプレビュー"></td>
+<td width="50%"><img src="docs/images/ja/style-panel.png" alt="スタイルパネル。テーマ、レイアウト方向、線の形、手書き風、色、フォントなどを GUI で設定できる"></td>
 </tr>
 <tr>
 <td><b>30 種類以上のサンプル</b><br>選ぶとその場で実際の図をプレビュー。ひな形から始められます</td>
@@ -66,18 +67,23 @@ Trellis では、図そのものをクリック・ドラッグして編集する
 
 ユースケース、アクティビティ、状態、コンポーネント、配置、タイミング、ER、マインドマップ、WBS、ガント、JSON/YAML、Salt、nwdiag なども表示・編集できます。直接編集に対応していない図でも、図の中の文字をクリックすると対応するソース行を編集できます。
 
-<img src="docs/images/activity-preview.png" alt="スイムレーンつきのアクティビティ図をプレビュー表示したところ" width="900">
+<img src="docs/images/ja/activity-preview.png" alt="スイムレーンつきのアクティビティ図をプレビュー表示したところ" width="900">
 
 ## インストール
 
-1. [最新の Release](https://github.com/Rio-jp/Trellis/releases/latest) から `Trellis_x.y.z_x64-setup.exe` をダウンロードして実行します（MSI 版もあります）
-2. **Java 11 以降**が必要です。`JAVA_HOME` か `PATH` の `java` を自動で使います。見つからない場合は設定画面で場所を指定できます
-   - まだ入っていなければ、たとえば `winget install Microsoft.OpenJDK.21` で入れられます
-3. Graphviz は不要です（入っていれば自動で使います）
+[最新の Release](https://github.com/Rio-jp/Trellis/releases/latest) からダウンロードしてください（Windows 10 / 11、64 ビット）。
 
-インストール後は、起動時に新しいバージョンを確認し、更新内容を表示してワンクリックで更新できます（設定で止められます）。
+| ファイル | こんなときに |
+| --- | --- |
+| `Trellis_x.y.z_x64-setup.exe` | **おすすめ。** インストールして使います。起動時に新しいバージョンを確認し、ワンクリックで更新できます |
+| `Trellis_x.y.z_x64_en-US.msi` | MSI でソフトを配布・管理している場合 |
+| `Trellis_x.y.z_x64-portable.zip` | インストールできない・したくない場合。展開して `Trellis.exe` を実行します。設定は隣の `data` フォルダに保存されるので USB メモリでも使えます。新しい版が出たらお知らせしますが、自動では更新しません |
 
-> 現在は Windows 版のみを配布しています。画面の表示は日本語です。
+- **Java のインストールは不要です**（同梱しています）。設定でほかの Java を選ぶこともできます
+- Graphviz は任意です（入っていれば自動で使います）
+- 図は PlantUML のサンドボックスで描画するので、受け取った `.puml` から `!include` で手元のファイルを読んだり外部と通信したりはできません
+
+> 現在は Windows 版のみを配布しています。
 
 ## 主な機能
 
@@ -150,7 +156,7 @@ PlantUML 1.2025.10 / Java 11 / Windows 11 での実測値です。
 
 | 用途 | 必要なもの |
 | --- | --- |
-| 開発 | Node.js 20+, Rust (stable), Java 11+, Tauri 2 の前提ツール（Windows は WebView2 / MSVC） |
+| 開発 | Node.js 20+, Rust (stable), JDK 21（開発中の描画と、同梱する Java を `jlink` で作るため）, Tauri 2 の前提ツール（Windows は WebView2 / MSVC） |
 | 任意 | Graphviz（入っていれば自動で使用） |
 
 ```sh
@@ -162,12 +168,12 @@ npm run typecheck
 npm run test:e2e    # Edge を自動操作する E2E テスト（npm run dev 起動中に実行）
 npm run test:system -- --url http://localhost:1420/   # 総合試験（下記）
 cd src-tauri && cargo test   # Rust 側（描画プロセス管理）のテスト
-npm run app:build   # 動作確認用のインストーラーを手元で作る（署名鍵は不要）
+npm run app:build   # 動作確認用のインストーラーを手元で作る（Java を jlink で同梱。署名鍵は不要）
 ```
 
 - `scripts/fetch-plantuml.mjs` が `src-tauri/resources/plantuml.jar` を取得し、公式リリースの SHA-256 と照合します（jar はリポジトリに含めません）
 - README とサイトのスクリーンショットは、`npm run dev` を起動した状態で `node e2e/screenshots.mjs` を実行すると撮り直せます
-- 配布用のインストーラーは `main` へのマージで GitHub Actions が署名付きで作り、[Releases](https://github.com/Rio-jp/Trellis/releases) に置きます。バージョンの上げ方と更新履歴の書き方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください
+- 配布用のインストーラーとポータブル版は `main` へのマージで GitHub Actions が署名付きで作り、[Releases](https://github.com/Rio-jp/Trellis/releases) に置きます。バージョンの上げ方と更新履歴の書き方は [CONTRIBUTING.md](CONTRIBUTING.md) を見てください
 
 <details>
 <summary><b>総合試験</b></summary>
@@ -227,4 +233,4 @@ src-tauri/
 
 ## ライセンス
 
-[MIT](LICENSE)。同梱する PlantUML は [MIT 版ビルド](https://github.com/plantuml/plantuml)（plantuml-mit）です。
+[MIT](LICENSE)。同梱する PlantUML は [MIT 版ビルド](https://github.com/plantuml/plantuml)（plantuml-mit）、同梱する Java は OpenJDK（GPLv2 + Classpath Exception）です。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てください。

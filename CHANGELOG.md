@@ -5,6 +5,21 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- English user interface. Trellis follows your OS language, and you can switch between English and Japanese in Settings
+- English versions of all samples. New elements, notes, and messages get English default names when the UI is in English
+- Portable edition (zip): no installation needed, and settings are kept in the `data` folder next to `Trellis.exe`. It tells you when a new version is out and opens the download page
+
+### Improved
+
+- Java no longer needs to be installed: a Java runtime is bundled with Trellis
+- Safer handling of diagrams from other people: files cannot read your local files or reach the network through `!include` or similar features, and links in diagrams no longer navigate inside the app
+- Update notes are shown in your language
+- The licenses of bundled software are included with the app
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

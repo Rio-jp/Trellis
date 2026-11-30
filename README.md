@@ -15,7 +15,7 @@ No need to memorize the syntax — and what you save is plain PlantUML source.
 
 [Website](https://rio-jp.github.io/Trellis/) · [Download](https://github.com/Rio-jp/Trellis/releases/latest) · [Changelog](CHANGELOG.md) · [日本語](README.ja.md)
 
-<img src="docs/images/direct-edit.png" alt="Editing a class diagram directly. Selecting a class in the diagram shows its name, kind, color and members in the panel on the right" width="900">
+<img src="docs/images/en/direct-edit.png" alt="Editing a class diagram directly. Selecting a class in the diagram shows its name, kind, color and members in the panel on the right" width="900">
 
 </div>
 
@@ -29,34 +29,33 @@ In Trellis you click and drag on the diagram itself, and every operation becomes
 - **Edit on the diagram** — in class, object, and sequence diagrams you can add elements, rename them, draw relations, and reorder things with the mouse
 - **The source is the single source of truth** — every GUI operation is recorded as a source edit. Hand-edit the code and the GUI follows instantly; Undo/Redo is shared across all modes
 - **Saves plain `.puml` files** — drop them into existing repositories, docs, and CI. No proprietary format
-- **Fully offline and fast** — the PlantUML engine (MIT build) is bundled and kept resident; small diagrams re-render in about 10 ms
+- **Nothing else to install** — PlantUML (MIT build) and a Java runtime are bundled. Works fully offline; small diagrams re-render in about 10 ms
+- **English and Japanese UI** — follows your OS language and can be switched in the settings
 
 ## Screenshots
-
-> The UI is currently in Japanese.
 
 ### Direct editing: act in place from the right-click menu
 
 Each element has actions such as "Add attribute", "Attach note", "Draw a relation from here", and "Color".
 
-<img src="docs/images/context-menu.png" alt="Right-click menu on a class: rename, add attribute/operation, note, relation, surround with package, background color, delete" width="900">
+<img src="docs/images/en/context-menu.png" alt="Right-click menu on a class: rename, add attribute/operation, note, relation, surround with package, background color, delete" width="900">
 
 ### Sequence diagrams: messages and groups with the mouse
 
 Pick a tool and drag between participants to add a message. Participants and messages can be reordered by dragging, and loops or alternatives (combined fragments) wrap a message in one click.
 
-<img src="docs/images/sequence-edit.png" alt="Direct editing of a sequence diagram: palette of participants, messages and fragments on the left, properties of the selected message on the right" width="900">
+<img src="docs/images/en/sequence-edit.png" alt="Direct editing of a sequence diagram: palette of participants, messages and fragments on the left, properties of the selected message on the right" width="900">
 
 ### Split view: code and diagram side by side
 
 Type on the left and the diagram on the right updates immediately. Click the diagram to jump to the corresponding line.
 
-<img src="docs/images/split-view.png" alt="Split view with PlantUML code on the left and the rendered sequence diagram on the right" width="900">
+<img src="docs/images/en/split-view.png" alt="Split view with PlantUML code on the left and the rendered sequence diagram on the right" width="900">
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/new-diagram.png" alt="New diagram dialog: samples by category with a live preview of the selected one"></td>
-<td width="50%"><img src="docs/images/style-panel.png" alt="Style panel: theme, layout direction, line style, hand-drawn look, colors and fonts"></td>
+<td width="50%"><img src="docs/images/en/new-diagram.png" alt="New diagram dialog: samples by category with a live preview of the selected one"></td>
+<td width="50%"><img src="docs/images/en/style-panel.png" alt="Style panel: theme, layout direction, line style, hand-drawn look, colors and fonts"></td>
 </tr>
 <tr>
 <td><b>30+ samples</b><br>Picking one previews the real diagram on the spot. Start from a template</td>
@@ -68,16 +67,21 @@ Type on the left and the diagram on the right updates immediately. Click the dia
 
 Use case, activity, state, component, deployment, timing, ER, mind map, WBS, Gantt, JSON/YAML, Salt, nwdiag, and more can be displayed and edited. For diagram types without direct editing, clicking any text in the diagram jumps to the corresponding source line.
 
-<img src="docs/images/activity-preview.png" alt="An activity diagram with swimlanes in preview mode" width="900">
+<img src="docs/images/en/activity-preview.png" alt="An activity diagram with swimlanes in preview mode" width="900">
 
 ## Install
 
-1. Download `Trellis_x.y.z_x64-setup.exe` from the [latest release](https://github.com/Rio-jp/Trellis/releases/latest) and run it (an MSI is also available)
-2. **Java 11 or later** is required. Trellis uses `java` from `JAVA_HOME` or `PATH`; you can also set its location in the settings
-   - If you don't have it yet: `winget install Microsoft.OpenJDK.21`
-3. Graphviz is not required (it is used automatically if installed)
+Download from the [latest release](https://github.com/Rio-jp/Trellis/releases/latest) (Windows 10 / 11, 64-bit):
 
-Once installed, Trellis checks for a new version at startup, shows what changed, and updates in one click (this can be turned off in the settings).
+| File | Use it when |
+| --- | --- |
+| `Trellis_x.y.z_x64-setup.exe` | **Recommended.** Installs Trellis and keeps it up to date: it checks for a new version at startup and updates in one click |
+| `Trellis_x.y.z_x64_en-US.msi` | You deploy software with MSI packages |
+| `Trellis_x.y.z_x64-portable.zip` | You can't or don't want to install. Unzip and run `Trellis.exe`; settings stay in the `data` folder next to it (works from a USB stick). It tells you when a new version is out but doesn't update itself |
+
+- **No Java installation needed** — a Java runtime is bundled. You can still choose another Java in the settings
+- Graphviz is optional (used automatically if installed)
+- Diagrams are rendered in PlantUML's sandbox mode, so a `.puml` file you receive cannot read your local files or reach the network through `!include`
 
 > Only Windows builds are distributed at the moment.
 
@@ -152,7 +156,7 @@ How it stays fast:
 
 | Purpose | What you need |
 | --- | --- |
-| Development | Node.js 20+, Rust (stable), Java 11+, the Tauri 2 prerequisites (WebView2 / MSVC on Windows) |
+| Development | Node.js 20+, Rust (stable), JDK 21 (renders diagrams in development and builds the bundled runtime with `jlink`), the Tauri 2 prerequisites (WebView2 / MSVC on Windows) |
 | Optional | Graphviz (used automatically if installed) |
 
 ```sh
@@ -164,12 +168,12 @@ npm run typecheck
 npm run test:e2e    # E2E tests driving Edge (run while npm run dev is up)
 npm run test:system -- --url http://localhost:1420/   # system test (see below)
 cd src-tauri && cargo test   # Rust-side tests (render process management)
-npm run app:build   # build an installer locally for checking behavior (no signing key needed)
+npm run app:build   # build an installer locally for checking behavior (bundles Java via jlink; no signing key needed)
 ```
 
 - `scripts/fetch-plantuml.mjs` fetches `src-tauri/resources/plantuml.jar` and verifies it against the official release SHA-256 (the jar is not in the repository)
 - The screenshots in this README and on the website are regenerated with `node e2e/screenshots.mjs` while `npm run dev` is running
-- Signed release installers are built by GitHub Actions when merging to `main` and published to [Releases](https://github.com/Rio-jp/Trellis/releases). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to bump versions and write changelog entries
+- Signed release installers and the portable zip are built by GitHub Actions when merging to `main` and published to [Releases](https://github.com/Rio-jp/Trellis/releases). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to bump versions and write changelog entries
 
 <details>
 <summary><b>System test</b></summary>
@@ -228,4 +232,4 @@ Bug reports, feature ideas, and pull requests are welcome. See [CONTRIBUTING.md]
 
 ## License
 
-[MIT](LICENSE). The bundled PlantUML is the [MIT build](https://github.com/plantuml/plantuml) (plantuml-mit).
+[MIT](LICENSE). The bundled PlantUML is the [MIT build](https://github.com/plantuml/plantuml) (plantuml-mit), and the bundled Java runtime is OpenJDK (GPLv2 with the Classpath Exception). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
