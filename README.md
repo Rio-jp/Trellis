@@ -13,7 +13,7 @@ No need to memorize the syntax — and what you save is plain PlantUML source.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6.svg)
 
-[Website](https://rio-jp.github.io/Trellis/) · [Download](https://github.com/Rio-jp/Trellis/releases/latest) · [Changelog](CHANGELOG.md) · [日本語](README.ja.md)
+[Website](https://rio-jp.github.io/Trellis/) · [▶ Demo video](https://rio-jp.github.io/Trellis/video/demo-en.mp4) · [Download](https://github.com/Rio-jp/Trellis/releases/latest) · [Changelog](CHANGELOG.md) · [日本語](README.ja.md)
 
 <img src="docs/images/en/direct-edit.png" alt="Editing a class diagram directly. Selecting a class in the diagram shows its name, kind, color and members in the panel on the right" width="900">
 
@@ -172,7 +172,7 @@ npm run app:build   # build an installer locally for checking behavior (bundles 
 ```
 
 - `scripts/fetch-plantuml.mjs` fetches `src-tauri/resources/plantuml.jar` and verifies it against the official release SHA-256 (the jar is not in the repository)
-- The screenshots in this README and on the website are regenerated with `node e2e/screenshots.mjs` while `npm run dev` is running
+- The screenshots (`node e2e/screenshots.mjs`) and the demo video on the website (`node e2e/demo-video.mjs`, needs ffmpeg) are regenerated in English and Japanese while `npm run dev` is running
 - Signed release installers and the portable zip are built by GitHub Actions when merging to `main` and published to [Releases](https://github.com/Rio-jp/Trellis/releases). See [CONTRIBUTING.md](CONTRIBUTING.md) for how to bump versions and write changelog entries
 
 <details>
