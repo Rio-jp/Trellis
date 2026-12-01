@@ -1,6 +1,10 @@
 /**
- * Structural model of class and object diagrams, parsed from source lines so
- * that visual edits can be written back as precise line edits.
+ * Structural model of class, object and deployment diagrams, parsed from source
+ * lines so that visual edits can be written back as precise line edits.
+ *
+ * Deployment diagrams (system / software configuration) reuse the same shape:
+ * elements without a body (`node`, `rectangle`, `database` …) are entities and
+ * elements with a `{ … }` body are packages (containers).
  */
 import { blockHeaderEnd, blockInsertLine, type Block } from "./blocks";
 import { indentOf, parseNameDecl, unquote, type NameDecl } from "./names";
@@ -61,8 +65,18 @@ export interface Package {
 
 export const PACKAGE_RE = /^(\s*)(package|namespace|folder|frame|node|rectangle|cloud|database)\s+(.+?)\s*\{\s*$/i;
 
+/** Element keywords of deployment (description) diagrams. */
+export const DEPLOY_KEYWORDS = [
+  "actor", "agent", "artifact", "boundary", "card", "circle", "cloud", "collections", "component", "control",
+  "database", "entity", "file", "folder", "frame", "hexagon", "interface", "label", "node", "package", "person",
+  "queue", "rectangle", "stack", "storage", "usecase",
+];
+const DEPLOY_DECL_RE = new RegExp(String.raw`^(\s*)(${DEPLOY_KEYWORDS.join("|")})\s+(.+?)\s*$`, "i");
+
+export type ClassModelType = "class" | "object" | "deployment";
+
 export interface ClassModel {
-  type: "class" | "object";
+  type: ClassModelType;
   entities: Entity[];
   relations: Relation[];
   packages: Package[];
@@ -78,7 +92,7 @@ const DECL_RE =
 
 const NAME = String.raw`(?:"([^"]+)"|([\p{L}\p{N}_.$]+(?:<[^>]*>)?))`;
 const CARD = String.raw`(?:"([^"]*)"\s*)?`;
-const ARROW = String.raw`((?:<\||<|\*|o|#|x|\}|\+|\^)?[-.]+(?:\[[^\]]*\])?(?:(?:up|down|left|right|le|ri|do|u|d|l|r)[-.]+)?[-.]*(?:\|>|>|\*|o|#|x|\{|\+|\^)?)`;
+const ARROW = String.raw`((?:<\||<|\*|o|#|x|\}|\+|\^)?[-.]+(?:(?:up|down|left|right)(?=\[))?(?:\[[^\]]*\])?(?:(?:up|down|left|right|le|ri|do|u|d|l|r)[-.]+)?[-.]*(?:\|>|>|\*|o|#|x|\{|\+|\^)?)`;
 export const RELATION_RE = new RegExp(
   String.raw`^(\s*)${NAME}\s*${CARD}${ARROW}\s*${CARD}${NAME}\s*(?::\s*(.*))?$`,
   "u",
@@ -101,7 +115,12 @@ function isPlausibleArrow(arrow: string): boolean {
   return /[-.]{2}/.test(body) || /[<>|*o#x{}+^]/.test(body.replace(/[-.]/g, ""));
 }
 
-export function parseClassModel(text: string, block: Block, type: "class" | "object"): ClassModel {
+/** Keyword written for an element that is only used by relations. */
+function implicitKeyword(type: ClassModelType): string {
+  return type === "object" ? "object" : type === "deployment" ? "rectangle" : "class";
+}
+
+export function parseClassModel(text: string, block: Block, type: ClassModelType): ClassModel {
   const lines = text.split("\n");
   const entities: Entity[] = [];
   const relations: Relation[] = [];
@@ -126,13 +145,53 @@ export function parseClassModel(text: string, block: Block, type: "class" | "obj
       while (i < last && !/^\s*end\s*note\b/i.test(lines[i])) i++;
       continue;
     }
-    if (/^(skinparam|<style>|legend|title|header|footer)\b.*$/i.test(t) && (/\{\s*$/.test(t) || /^<style>/i.test(t) || /^(legend|title|header|footer)\s*$/i.test(t))) {
+    if (/^(skinparam|<style>|legend|title|header|footer)\b.*$/i.test(t) && (/\{\s*$/.test(t) || /^<style>/i.test(t) || /^(legend|title|header|footer)(\s+(left|right|top|bottom|center))*\s*$/i.test(t))) {
       const endRe = /^<style>/i.test(t)
         ? /^\s*<\/style>/i
         : /\{\s*$/.test(t)
           ? /^\s*\}/
           : new RegExp(`^\\s*end\\s*${t.split(/\s/)[0]}`, "i");
       while (i < last && !endRe.test(lines[i])) i++;
+      continue;
+    }
+
+    const deploy = type === "deployment" ? DEPLOY_DECL_RE.exec(raw) : null;
+    if (deploy) {
+      const nd = parseNameDecl(deploy[3]);
+      if (nd.brace === "{") {
+        const parent = [...open].reverse().find((p) => p) ?? null;
+        const p: Package = { id: nd.id, display: nd.display, keyword: deploy[2], decl: nd, line: i, endLine: -1, indent: deploy[1], parent: parent?.line ?? null };
+        open.push(p);
+        packages.push(p);
+        continue;
+      }
+      // `node N [ … ]` spans several lines.
+      let endLine = i;
+      if (/\[\s*$/.test(deploy[3]) && !/\]/.test(deploy[3])) {
+        while (endLine < last - 1 && !/^\s*\]/.test(lines[endLine])) endLine++;
+      }
+      const existing = byId.get(nd.id);
+      const entity: Entity = {
+        id: nd.id,
+        display: nd.display,
+        kind: deploy[2].toLowerCase(),
+        keyword: deploy[2],
+        decl: nd,
+        line: i,
+        endLine,
+        hasBody: false,
+        inlineBody: nd.brace === "{}",
+        members: [],
+        extMembers: existing?.extMembers ?? [],
+        implicit: false,
+        indent: deploy[1],
+      };
+      if (existing && existing.implicit) Object.assign(existing, entity);
+      else if (!existing) {
+        entities.push(entity);
+        byId.set(nd.id, entity);
+      }
+      i = endLine;
       continue;
     }
 
@@ -228,8 +287,8 @@ export function parseClassModel(text: string, block: Block, type: "class" | "obj
           const implicit: Entity = {
             id,
             display: id,
-            kind: type === "object" ? "object" : "class",
-            keyword: type === "object" ? "object" : "class",
+            kind: implicitKeyword(type),
+            keyword: implicitKeyword(type),
             decl: parseNameDecl(id),
             line: i,
             endLine: i,

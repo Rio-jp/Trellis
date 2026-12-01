@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { applyEdit, getText } from "../lib/editorBridge";
 import { newDocument } from "../lib/fileOps";
 import { findBlocks } from "../lib/plantuml/blocks";
+import { VISUAL_TYPES } from "../lib/plantuml/detect";
 import { sanitizeSvg } from "../lib/plantuml/svgMap";
 import { getTemplates, TEMPLATE_CATEGORIES, TEMPLATE_CATEGORY_LABELS, templateCategory, type Template } from "../lib/plantuml/templates";
 import { renderBlock } from "../lib/renderService";
@@ -91,7 +92,7 @@ function NewDialog({ onClose }: { onClose: () => void }) {
     if (tpl.id === "blank") {
       if (app.mode === "code") app.setMode("visual");
     } else {
-      app.setMode(["class", "object", "sequence"].includes(tpl.type) ? "visual" : "split");
+      app.setMode(VISUAL_TYPES.includes(tpl.type) ? "visual" : "split");
     }
     onClose();
   };

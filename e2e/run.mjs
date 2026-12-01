@@ -609,6 +609,53 @@ await waitRender();
 const ungrouped = await text();
 check("Delete removes only the group frame", !/box "グループ"/.test(ungrouped) && /^actor 顧客$/m.test(ungrouped) && (await noError()));
 
+// ------------------------------------------- system configuration (deployment)
+await page.click(".tab-new");
+await page.waitForSelector(".template-card");
+const sysIdx = await page.$$eval(".template-card", (els) => els.findIndex((e) => e.querySelector(".template-label")?.textContent === "システム構成図"));
+check("new diagram dialog offers the system configuration template", sysIdx >= 0);
+await (await page.$$(".template-card"))[sysIdx].click({ count: 2 });
+await waitRender();
+check("system configuration opens in direct editing", (await state(() => window.__trellis.useApp.getState().mode)) === "visual" && (await state(() => document.querySelectorAll(".preview-paper g.entity").length)) === 7);
+const web = await entityCenter("Webサーバ");
+await page.mouse.click(web.x, web.y);
+await new Promise((r) => setTimeout(r, 100));
+const sysPanel = await state(() => ({ title: document.querySelector(".panel-title")?.textContent, labels: [...document.querySelectorAll(".inspector .field-label")].map((l) => l.textContent ?? "") }));
+check("clicking an element selects it (with border settings)", sysPanel.title === "Webサーバ" && sysPanel.labels.some((l) => l.includes("枠線の種類")), JSON.stringify(sysPanel));
+
+// Add a node from the palette, then drag it into the data center frame.
+const nodeIdx = await page.$$eval(".palette-item", (els) => els.findIndex((e) => e.querySelector(".palette-label")?.textContent === "ノード"));
+await (await page.$$(".palette-item"))[nodeIdx].click();
+await waitRender();
+check("palette adds a node", /^node ノード$/m.test(await text()) && (await noError()));
+await drag(await entityCenter("ノード"), await centerOf(".preview-paper g.cluster text", "データセンター"));
+await waitRender();
+check("dragging an element onto a frame moves it inside", /rectangle "データセンター" as DC #DAE8FC;line:6C8EBF \{[\s\S]*\n {2}node ノード\n\}/.test(await text()) && (await noError()));
+
+// Draw an arrow from a connection point.
+await page.keyboard.press("Escape");
+const dbServer = await entityCenter("DBサーバ");
+const nodeBox = await entityCenter("ノード");
+await page.mouse.move(nodeBox.x, nodeBox.y);
+await new Promise((r) => setTimeout(r, 100));
+const sysHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+if (sysHandles.length && dbServer) await drag(sysHandles[0], dbServer);
+await waitRender();
+check("dragging a connection point draws an arrow", /^ノード --> DB$/m.test(await text()) && (await noError()));
+
+// Select the frame and make its border dashed from the inspector.
+const dev = await centerOf(".preview-paper g.cluster text", "データセンター");
+await page.mouse.click(dev.x, dev.y);
+await new Promise((r) => setTimeout(r, 100));
+const styleSelect = await page.evaluateHandle(() => {
+  const field = [...document.querySelectorAll(".inspector .field")].find((f) => f.querySelector(".field-label")?.textContent?.includes("枠線の種類"));
+  return field?.querySelector("select");
+});
+await styleSelect.select("dashed");
+await waitRender();
+check("frame border can be made dashed (background kept)", /^rectangle "データセンター" as DC #DAE8FC;line:6C8EBF;line\.dashed \{$/m.test(await text()) && (await noError()));
+await shot("15-system-config");
+
 // ------------------------------------------------------------------ updates (dev preview: ?update=mock)
 const updateUrl = `${URL}${URL.includes("?") ? "&" : "?"}update=mock`;
 await page.evaluate(() => {

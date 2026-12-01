@@ -147,6 +147,11 @@ export function formatNameDecl(d: NameDecl): string {
   return out;
 }
 
+/** Name as one line of UI text: PlantUML's `\n` line breaks become spaces. */
+export function plainLabel(name: string): string {
+  return name.replace(/\\n/g, " ");
+}
+
 export function indentOf(line: string): string {
   return /^\s*/.exec(line)?.[0] ?? "";
 }

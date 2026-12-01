@@ -118,6 +118,7 @@ export const STYLE_OPTIONS: StyleOption[] = [
   { key: "roundCorner", get label() { return t("style.roundCorner"); }, get group() { return t("styleGroup.colors"); }, kind: "number", ...skin("roundCorner") },
   { key: "arrowColor", get label() { return t("style.arrowColor"); }, get group() { return t("styleGroup.colors"); }, kind: "color", ...skin("ArrowColor") },
   { key: "classBg", get label() { return t("style.classBg"); }, get group() { return t("styleGroup.colors"); }, kind: "color", only: ["class"], ...skin("ClassBackgroundColor") },
+  { key: "classBorder", get label() { return t("style.classBorder"); }, get group() { return t("styleGroup.colors"); }, kind: "color", only: ["class"], ...skin("ClassBorderColor") },
   { key: "objectBg", get label() { return t("style.objectBg"); }, get group() { return t("styleGroup.colors"); }, kind: "color", only: ["object"], ...skin("ObjectBackgroundColor") },
   { key: "participantBg", get label() { return t("style.participantBg"); }, get group() { return t("styleGroup.colors"); }, kind: "color", only: ["sequence"], ...skin("ParticipantBackgroundColor") },
 
@@ -142,6 +143,19 @@ export const STYLE_OPTIONS: StyleOption[] = [
     match: /^\s*skinparam\s+groupInheritance\s+\d+\s*$/i,
     read: () => "true",
     write: (v) => (v === "true" ? "skinparam groupInheritance 2" : null),
+  },
+
+  {
+    key: "packageStyle",
+    get label() { return t("style.packageStyle"); },
+    get group() { return t("styleGroup.class"); },
+    kind: "select",
+    only: ["class", "object", "usecase", "component", "deployment"],
+    choices: [
+      { value: "", get label() { return t("style.choice.default"); } },
+      ...(["rectangle", "frame", "folder", "node", "cloud", "database"] as const).map((v) => ({ value: v, get label() { return t(`packageKind.${v}`); } })),
+    ],
+    ...skin("packageStyle"),
   },
 
   { key: "autonumber", get label() { return t("style.autonumber"); }, get group() { return t("styleGroup.sequence"); }, kind: "toggle", only: ["sequence"], match: /^\s*autonumber\b.*$/i, read: () => "true", write: (v) => (v === "true" ? "autonumber" : null) },

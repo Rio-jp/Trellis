@@ -6,7 +6,7 @@
  * mentions `A` *before* `package P { class A }` creates a second, top-level `A`.
  * Moves therefore keep every reference after the declaration it refers to.
  */
-import { deleteEntity, formatRelation } from "./classEdits";
+import { deleteEntity, deployBaseName, formatRelation } from "./classEdits";
 import type { ClassModel, Entity, Package } from "./classModel";
 import type { EditResult, LineEdit, Selection } from "./lineEdits";
 import { t } from "../i18n";
@@ -22,6 +22,27 @@ export const PACKAGE_KINDS: Array<{ keyword: string; label: string }> = [
   { keyword: "cloud", get label() { return t("packageKind.cloud"); } },
   { keyword: "database", get label() { return t("packageKind.database"); } },
 ];
+
+/** Containers (frames) of deployment diagrams. */
+export const DEPLOY_PACKAGE_KINDS: Array<{ keyword: string; label: string }> = [
+  { keyword: "rectangle", get label() { return t("deployKind.rectangle"); } },
+  { keyword: "node", get label() { return t("packageKind.node"); } },
+  { keyword: "package", get label() { return t("packageKind.package"); } },
+  { keyword: "frame", get label() { return t("packageKind.frame"); } },
+  { keyword: "folder", get label() { return t("packageKind.folder"); } },
+  { keyword: "cloud", get label() { return t("packageKind.cloud"); } },
+  { keyword: "database", get label() { return t("packageKind.database"); } },
+  { keyword: "component", get label() { return t("deployKind.component"); } },
+];
+
+export function packageKindsFor(modelType: ClassModel["type"]) {
+  return modelType === "deployment" ? DEPLOY_PACKAGE_KINDS : PACKAGE_KINDS;
+}
+
+/** Keyword and name of a new package (deployment diagrams: a rectangle named "グループ" / "Group"). */
+function newPackage(model: ClassModel): { keyword: string; base: string } {
+  return model.type === "deployment" ? { keyword: "rectangle", base: t("src.group") } : { keyword: "package", base: t("src.package") };
+}
 
 const INDENT = "  ";
 
@@ -163,7 +184,7 @@ export function moveToPackage(model: ClassModel, lines: string[], sels: Selectio
 }
 
 /** Wraps the selected classes (and packages) in a new package at the top level. */
-export function wrapInPackage(model: ClassModel, lines: string[], sels: Selection[], keyword = "package"): EditResult {
+export function wrapInPackage(model: ClassModel, lines: string[], sels: Selection[], keyword = newPackage(model).keyword): EditResult {
   const blocks = blocksOf(model, sels);
   if (!blocks.length) return { edits: [] };
   const ids = new Set(blocks.flatMap((b) => b.ids));
@@ -173,7 +194,7 @@ export function wrapInPackage(model: ClassModel, lines: string[], sels: Selectio
   const parent = packageOf(model, at);
   if (parent) at = outermost(model, parent).line;
 
-  const name = uniqueName(t("src.package"), [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)]);
+  const name = uniqueName(newPackage(model).base, [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)]);
   const body: string[] = [];
   const edits: LineEdit[] = [];
   for (const b of blocks) {
@@ -191,10 +212,16 @@ export function wrapInPackage(model: ClassModel, lines: string[], sels: Selectio
 /** New package holding one new class (PlantUML does not draw an empty package). */
 export function addPackage(model: ClassModel): EditResult {
   const taken = [...model.packages.map((p) => p.id), ...model.entities.map((e) => e.id)];
-  const name = uniqueName(t("src.package"), taken);
-  const inner = model.type === "object" ? [`${INDENT}object ${quoteName(uniqueName("obj", taken))}`] : [`${INDENT}class ${quoteName(uniqueName("Class", taken))} {`, `${INDENT}}`];
+  const { keyword, base } = newPackage(model);
+  const name = uniqueName(base, taken);
+  const inner =
+    model.type === "object"
+      ? [`${INDENT}object ${quoteName(uniqueName("obj", taken))}`]
+      : model.type === "deployment"
+        ? [`${INDENT}rectangle ${quoteName(uniqueName(deployBaseName("rectangle"), [...taken, name]))}`]
+        : [`${INDENT}class ${quoteName(uniqueName("Class", taken))} {`, `${INDENT}}`];
   return {
-    edits: [{ kind: "insert", before: model.insertLine, lines: [`package ${quoteName(name)} {`, ...inner, "}"] }],
+    edits: [{ kind: "insert", before: model.insertLine, lines: [`${keyword} ${quoteName(name)} {`, ...inner, "}"] }],
     select: { type: "package", line: model.insertLine },
   };
 }
@@ -203,7 +230,7 @@ export function addPackage(model: ClassModel): EditResult {
 export function addEntityToPackage(model: ClassModel, p: Package, keyword: string, baseName: string): EditResult {
   const name = uniqueName(baseName, [...model.entities.map((e) => e.id), ...model.packages.map((x) => x.id)]);
   const indent = p.indent + INDENT;
-  const lines = keyword === "object" ? [`${indent}object ${quoteName(name)}`] : [`${indent}${keyword} ${quoteName(name)} {`, `${indent}}`];
+  const lines = keyword === "object" || model.type === "deployment" ? [`${indent}${keyword} ${quoteName(name)}`] : [`${indent}${keyword} ${quoteName(name)} {`, `${indent}}`];
   return { edits: [{ kind: "insert", before: p.endLine, lines }], select: { type: "entity", id: name } };
 }
 

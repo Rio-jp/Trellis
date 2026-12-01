@@ -22,7 +22,7 @@ export function analyse(source: string, activeBlock: number): DiagramInfo {
   const block = blocks[blockIndex];
   const type = detectDiagramType(block);
   let model: VisualModel | null = null;
-  if (type === "class" || type === "object") model = parseClassModel(source, block, type);
+  if (type === "class" || type === "object" || type === "deployment") model = parseClassModel(source, block, type);
   else if (type === "sequence") model = parseSequenceModel(source, block);
   return { lines, blocks, block, blockIndex, type, model };
 }

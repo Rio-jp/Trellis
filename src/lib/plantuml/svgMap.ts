@@ -265,7 +265,7 @@ function mapGeneric(svg: SVGSVGElement, ctx: Ctx, map: HitMap, delta: number, no
 export function buildHitMap(svg: SVGSVGElement, model: VisualModel | null, ctx: Ctx): HitMap {
   const map: HitMap = { targets: new Map(), byKey: new Map() };
   let delta = 0;
-  if (model?.type === "class" || model?.type === "object") delta = mapClass(svg, model, ctx, map);
+  if (model && model.type !== "sequence") delta = mapClass(svg, model, ctx, map);
   else if (model?.type === "sequence") mapSequence(svg, model, map);
   mapGeneric(svg, ctx, map, delta, model?.notes ?? []);
   return map;

@@ -25,4 +25,12 @@ describe("remembered styles", () => {
     const legacy = "@startuml\nskinparam handwritten true\n@enduml";
     expect(applyLineEditsToText(legacy, writeStyle(legacy.split("\n"), findBlocks(legacy)[0], opt, "true"))).toBe("@startuml\n!option handwritten true\n@enduml");
   });
+
+  it("sets the package shape and the class border color", () => {
+    const shape = STYLE_OPTIONS.find((o) => o.key === "packageStyle")!;
+    expect(shape.choices!.map((c) => c.value)).toContain("rectangle");
+    expect(applyLineEditsToText(SRC, writeStyle(lines, block, shape, "rectangle"))).toContain("skinparam packageStyle rectangle");
+    const border = STYLE_OPTIONS.find((o) => o.key === "classBorder")!;
+    expect(applyLineEditsToText(SRC, writeStyle(lines, block, border, "#7777CC"))).toContain("skinparam ClassBorderColor #7777CC");
+  });
 });

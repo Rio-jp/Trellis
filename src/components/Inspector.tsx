@@ -3,13 +3,16 @@ import { revealLine } from "../lib/editorBridge";
 import {
   addMember,
   arrowColor,
-  CLASS_KINDS,
   deleteMember,
+  deployBaseName,
+  entityKindsFor,
   memberKind,
   moveMemberTo,
-  OBJECT_KINDS,
-  RELATION_LABELS,
+  parseColorSpec,
+  patchColorSpec,
+  relationLabel,
   relationType,
+  relationTypesFor,
   renameEntity,
   reverseRelation,
   setArrowColor,
@@ -26,8 +29,8 @@ import {
   entityPackage,
   isWithin,
   moveToPackage,
-  PACKAGE_KINDS,
   packageAt,
+  packageKindsFor,
   packageEntities,
   packageTree,
   renamePackage,
@@ -36,6 +39,7 @@ import {
   wrapInPackage,
 } from "../lib/plantuml/packageEdits";
 import type { Selection } from "../lib/plantuml/lineEdits";
+import { plainLabel } from "../lib/plantuml/names";
 import { addParticipantToBox, boxAt, boxMembers, moveToBox, unwrapBox, updateBox, wrapInBox } from "../lib/plantuml/boxEdits";
 import { DIAGRAM_LABELS, VISUAL_TYPES } from "../lib/plantuml/detect";
 import { localized, t } from "../lib/i18n";
@@ -149,21 +153,22 @@ function PanelHeader(props: { title: string; subtitle?: string; info: DiagramInf
 function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramInfo; activeMember: number | null }) {
   const { model, entity: e, info, activeMember } = props;
   const focus = usePendingFocus(`entity:${e.id}`);
-  const kinds = model.type === "class" ? CLASS_KINDS : OBJECT_KINDS;
+  const kinds = entityKindsFor(model.type);
   const isObject = model.type === "object";
+  const isDeploy = model.type === "deployment";
   const memberCount = e.members.length + e.extMembers.length;
   const related = model.relations.filter((r) => r.from === e.id || r.to === e.id);
   const kindLabel = kinds.find((k) => k.kind === e.kind)?.label ?? e.kind;
 
   return (
     <>
-      <PanelHeader title={e.display} subtitle={kindLabel + (e.implicit ? t("insp.undeclared") : "")} info={info} />
+      <PanelHeader title={plainLabel(e.display)} subtitle={kindLabel + (e.implicit ? t("insp.undeclared") : "")} info={info} />
       <div className="panel-body">
         <Field label={t("insp.name")}>
           <CommitInput value={e.id} {...focus} onCommit={(v) => commit(renameEntity(model, info.lines, e, v, { idOnly: true }))} />
         </Field>
-        {e.decl.aliased && (
-          <Field label={t("insp.displayName")}>
+        {(e.decl.aliased || isDeploy) && (
+          <Field label={t("insp.displayName")} hint={isDeploy ? t("insp.displayNameHint") : undefined}>
             <CommitInput value={e.display} onCommit={(v) => commit(updateEntity(model, e, { display: v }))} />
           </Field>
         )}
@@ -173,11 +178,10 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
         <Field label={t("insp.stereotype")} hint="<<…>>">
           <CommitInput value={e.decl.stereotype} placeholder={t("insp.stereotypeExample")} onCommit={(v) => commit(updateEntity(model, e, { stereotype: v }))} />
         </Field>
-        <Field label={t("insp.background")}>
-          <ColorField value={e.decl.color} onChange={(v) => commit(updateEntity(model, e, { color: v }))} />
-        </Field>
+        <ColorSpecFields spec={e.decl.color} border={e.kind !== "object" && e.kind !== "map"} onChange={(color) => commit(updateEntity(model, e, { color }))} />
         <PackageField model={model} info={info} sels={[{ type: "entity", id: e.id }]} current={entityPackage(model, e)} />
 
+        {!isDeploy && (
         <div className="subsection">
           <div className="subsection-title">
             {isObject ? t("insp.fields") : t("insp.members")}
@@ -211,6 +215,7 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
           </div>
           {!isObject && <div className="hint">{t("insp.visibilityHint")}</div>}
         </div>
+        )}
 
         {related.length > 0 && (
           <div className="subsection">
@@ -219,7 +224,7 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
             </div>
             {related.map((r) => (
               <button key={r.line} className="link-row" onClick={() => useApp.getState().select({ type: "relation", line: r.line })}>
-                <span className="link-type">{RELATION_LABELS[relationType(r.arrow)]}</span>
+                <span className="link-type">{relationLabel(model.type, relationType(r.arrow))}</span>
                 <span>
                   {r.from} <code>{r.arrow}</code> {r.to}
                 </span>
@@ -234,10 +239,10 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
 
 function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation; info: DiagramInfo }) {
   const type = relationType(rel.arrow);
-  const types = Object.keys(RELATION_LABELS) as RelationType[];
+  const types = relationTypesFor(model.type).includes(type) ? relationTypesFor(model.type) : [...relationTypesFor(model.type), type];
   return (
     <>
-      <PanelHeader title={RELATION_LABELS[type]} subtitle={`${rel.from} → ${rel.to}`} info={info} />
+      <PanelHeader title={relationLabel(model.type, type)} subtitle={`${rel.from} → ${rel.to}`} info={info} />
       <div className="panel-body">
         <div className="relation-preview">
           <span className="rel-end">{rel.from}</span>
@@ -245,11 +250,12 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
           <span className="rel-end">{rel.to}</span>
         </div>
         <Field label={t("insp.kind")}>
-          <Select value={type} options={types.map((t) => ({ value: t, label: RELATION_LABELS[t] }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
+          <Select value={type} options={types.map((t) => ({ value: t, label: relationLabel(model.type, t) }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
         </Field>
         <Field label={t("insp.label")}>
           <CommitInput value={rel.label} placeholder={t("insp.relationLabelExample")} onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />
         </Field>
+        {model.type !== "deployment" && (
         <div className="field-pair">
           <Field label={t("insp.multiplicity", { name: rel.from })}>
             <CommitInput value={rel.fromCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { fromCard: v.trim() }))} />
@@ -258,6 +264,7 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
             <CommitInput value={rel.toCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { toCard: v.trim() }))} />
           </Field>
         </div>
+        )}
         <Field label={t("insp.lineColor")}>
           <ColorField value={arrowColor(rel.arrow)} onChange={(v) => commit(updateRelation(rel, { arrow: setArrowColor(rel.arrow, v) }))} />
         </Field>
@@ -265,12 +272,12 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
           <div className="field-pair">
             <Select
               value={rel.from}
-              options={model.entities.map((e) => ({ value: e.id, label: e.display }))}
+              options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
               onChange={(v) => commit(updateRelation(rel, { from: v }))}
             />
             <Select
               value={rel.to}
-              options={model.entities.map((e) => ({ value: e.id, label: e.display }))}
+              options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
               onChange={(v) => commit(updateRelation(rel, { to: v }))}
             />
           </div>
@@ -285,7 +292,38 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
 
 // ---------------------------------------------------------------- package
 
-const packageKindLabel = (p: Package) => PACKAGE_KINDS.find((k) => k.keyword === p.keyword.toLowerCase())?.label ?? p.keyword;
+const packageKindLabel = (model: ClassModel, p: Package) => packageKindsFor(model.type).find((k) => k.keyword === p.keyword.toLowerCase())?.label ?? p.keyword;
+
+const LINE_STYLES = ["", "dashed", "dotted", "bold"] as const;
+
+/**
+ * Background color, plus border color and style (`#back;line:red;line.dashed`). Other parts of the spec are kept.
+ * `border={false}`: PlantUML rejects any border spec on objects and maps.
+ */
+function ColorSpecFields(props: { spec: string; border?: boolean; onChange: (spec: string) => void }) {
+  const c = parseColorSpec(props.spec);
+  return (
+    <>
+      <Field label={t("insp.background")}>
+        <ColorField value={c.back} onChange={(v) => props.onChange(patchColorSpec(props.spec, { back: v }))} />
+      </Field>
+      {props.border !== false && (
+        <>
+          <Field label={t("insp.borderColor")}>
+            <ColorField value={c.line} onChange={(v) => props.onChange(patchColorSpec(props.spec, { line: v }))} />
+          </Field>
+          <Field label={t("insp.borderStyle")}>
+            <Select
+              value={c.lineStyle}
+              options={LINE_STYLES.map((v) => ({ value: v, label: t(`insp.borderStyle.${v || "solid"}`) }))}
+              onChange={(v) => props.onChange(patchColorSpec(props.spec, { lineStyle: v as (typeof LINE_STYLES)[number] }))}
+            />
+          </Field>
+        </>
+      )}
+    </>
+  );
+}
 
 /** "Which package is this in?" picker plus "wrap in a new package". `current` undefined = mixed. */
 function PackageField(props: { model: ClassModel; info: DiagramInfo; sels: Selection[]; current: Package | null | undefined; exclude?: Package }) {
@@ -295,10 +333,10 @@ function PackageField(props: { model: ClassModel; info: DiagramInfo; sels: Selec
     { value: "", label: t("insp.noPackage") },
     ...packageTree(model)
       .filter(({ p }) => !exclude || !isWithin(p, exclude))
-      .map(({ p, depth }) => ({ value: String(p.line), label: `${"　".repeat(depth)}${p.display}` })),
+      .map(({ p, depth }) => ({ value: String(p.line), label: `${"　".repeat(depth)}${plainLabel(p.display)}` })),
   ];
   return (
-    <Field label={t("insp.package")} hint={t("insp.packageHint")}>
+    <Field label={t(model.type === "deployment" ? "insp.frame" : "insp.package")} hint={t("insp.packageHint")}>
       {model.packages.length > 0 && (
         <Select
           value={current === undefined ? "-" : current ? String(current.line) : ""}
@@ -308,7 +346,7 @@ function PackageField(props: { model: ClassModel; info: DiagramInfo; sels: Selec
       )}
       <div className="button-row">
         <button className="btn" onClick={() => commitAndFocus(wrapInPackage(model, info.lines, sels))}>
-          <Plus size={14} /> {t("insp.wrapInNewPackage")}
+          <Plus size={14} /> {t(model.type === "deployment" ? "insp.wrapInNewFrame" : "insp.wrapInNewPackage")}
         </button>
       </div>
     </Field>
@@ -321,43 +359,49 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
   const subs = model.packages.filter((x) => x.parent === pkg.line);
   const total = packageEntities(model, pkg, true).length;
   const isObject = model.type === "object";
+  const isDeploy = model.type === "deployment";
+  const subtitleKey = isDeploy ? "insp.packageSubtitleDeploy" : isObject ? "insp.packageSubtitleObject" : "insp.packageSubtitleClass";
   return (
     <>
-      <PanelHeader title={pkg.display} subtitle={t(isObject ? "insp.packageSubtitleObject" : "insp.packageSubtitleClass", { kind: packageKindLabel(pkg), count: total })} info={info} />
+      <PanelHeader title={plainLabel(pkg.display)} subtitle={t(subtitleKey, { kind: packageKindLabel(model, pkg), count: total })} info={info} />
       <div className="panel-body">
         <Field label={pkg.decl.aliased ? t("insp.displayName") : t("insp.name")}>
           <CommitInput value={pkg.display} {...focus} onCommit={(v) => commit(renamePackage(model, pkg, v))} />
         </Field>
         <Field label={t("insp.kind")}>
-          <Select value={pkg.keyword.toLowerCase()} options={PACKAGE_KINDS.map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updatePackage(pkg, { keyword: v }))} />
+          <Select value={pkg.keyword.toLowerCase()} options={packageKindsFor(model.type).map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updatePackage(pkg, { keyword: v }))} />
         </Field>
         <Field label={t("insp.stereotype")} hint="<<…>>">
           <CommitInput value={pkg.decl.stereotype} placeholder={t("insp.layerExample")} onCommit={(v) => commit(updatePackage(pkg, { stereotype: v }))} />
         </Field>
-        <Field label={t("insp.background")}>
-          <ColorField value={pkg.decl.color} onChange={(v) => commit(updatePackage(pkg, { color: v }))} />
-        </Field>
+        <ColorSpecFields spec={pkg.decl.color} onChange={(color) => commit(updatePackage(pkg, { color }))} />
         <PackageField model={model} info={info} sels={[{ type: "package", line: pkg.line }]} current={packageAt(model, pkg.parent ?? -1) ?? null} exclude={pkg} />
 
         <div className="subsection">
           <div className="subsection-title">
             {t("insp.contents")}<span className="count">{classes.length + subs.length}</span>
-            <span className="subsection-hint">{t("insp.dragClassesInOut")}</span>
+            <span className="subsection-hint">{t(isDeploy ? "insp.dragElementsInOut" : "insp.dragClassesInOut")}</span>
           </div>
           <div className="chip-row">
             {subs.map((x) => (
               <button key={`p${x.line}`} className="chip" title={t("insp.selectPackage")} onClick={() => useApp.getState().select({ type: "package", line: x.line })}>
-                ▭ {x.display}
+                ▭ {plainLabel(x.display)}
               </button>
             ))}
             {classes.map((e) => (
-              <button key={e.id} className="chip" title={t("insp.selectClass")} onClick={() => useApp.getState().select({ type: "entity", id: e.id })}>
-                {e.display}
+              <button key={e.id} className="chip" title={t(isDeploy ? "insp.selectElement" : "insp.selectClass")} onClick={() => useApp.getState().select({ type: "entity", id: e.id })}>
+                {plainLabel(e.display)}
               </button>
             ))}
           </div>
           <div className="button-row">
-            {isObject ? (
+            {isDeploy ? (
+              (["rectangle", "node", "component", "file"] as const).map((k) => (
+                <button key={k} className="btn" onClick={() => commitAndFocus(addEntityToPackage(model, pkg, k, deployBaseName(k)))}>
+                  <Plus size={14} /> {t(`deployKind.${k}`)}
+                </button>
+              ))
+            ) : isObject ? (
               <button className="btn" onClick={() => commitAndFocus(addEntityToPackage(model, pkg, "object", "obj"))}>
                 <Plus size={14} /> {t("insp.object")}
               </button>
