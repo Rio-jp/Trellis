@@ -635,6 +635,86 @@ app2 --> s3
 `,
   },
   {
+    id: "system-config",
+    type: "deployment",
+    label: "System configuration",
+    description: "Users, servers, external services and how they connect (frames, scope, colored lines, legend)",
+    source: `@startuml
+title System Configuration
+left to right direction
+skinparam roundCorner 12
+skinparam defaultTextAlignment center
+
+rectangle "Users" as Users #FFF2CC;line:D6B656 {
+  actor "PC\\n(browser)" as PC
+  actor "Smartphone\\n(app)" as Phone
+}
+cloud "Internet" as Internet
+rectangle "Data Center" as DC #DAE8FC;line:6C8EBF {
+  rectangle "Development scope" as Scope #line:red;line.dashed {
+    node "Web Server" as Web #FFFFFF
+    node "App Server" as AP #FFFFFF
+  }
+  database "DB Server" as DB #FFFFFF
+}
+rectangle "Email Service" as Mail #F5F5F5
+
+PC --> Internet : HTTPS
+Phone --> Internet : HTTPS
+Internet --> Web : HTTPS
+Web <-[#blue]-> AP : internal LAN
+AP <-[#blue]-> DB : internal LAN
+AP ..> Mail : SMTP
+
+legend right
+  <b>Legend</b>
+  ──▶ Internet
+  <color:blue>──▶ Internal LAN</color>
+  ··▶ External service
+  <color:red>- - - Development scope</color>
+endlegend
+@enduml
+`,
+  },
+  {
+    id: "software-config",
+    type: "deployment",
+    label: "Software configuration",
+    description: "OS, application, libraries and files on a server, and what they connect to",
+    source: `@startuml
+title Software Configuration
+skinparam roundCorner 12
+skinparam defaultTextAlignment center
+
+rectangle "App Server" as Server #DAE8FC;line:6C8EBF {
+  rectangle "Linux (Ubuntu 24.04)" as OS #FFFFFF {
+    component "Business App" as App #D5E8D4
+    component "Shared Library" as Lib #E1D5E7
+    file "Config file\\n(app.yaml)" as Config #FFF2CC
+    file "Log file" as Log #FFF2CC
+  }
+}
+database "Database" as DB #F5F5F5
+cloud "External API" as Api #F5F5F5
+
+Config --> App : reads
+App --> Log : writes
+App --> Lib : calls
+App <..> DB : SQL
+App ..> Api : HTTPS
+
+legend right
+  <b>Legend</b>
+  ──▶ Call / file access
+  ··▶ Network
+  <back:#D5E8D4> Application </back>
+  <back:#E1D5E7> Library </back>
+  <back:#FFF2CC> File </back>
+endlegend
+@enduml
+`,
+  },
+  {
     id: "timing-signal",
     type: "timing",
     label: "Timing diagram (signals)",

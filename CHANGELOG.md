@@ -5,6 +5,20 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.4.0] - 2026-12-01
+
+### Added
+
+- Direct editing for deployment diagrams, such as system and software configuration diagrams: add boxes, nodes, components, databases and files from the palette, draw arrows (one-way, two-way, dotted) by dragging, and drag elements in and out of frames
+- New samples: "System configuration" and "Software configuration"
+- Border color and border style (solid, dashed, dotted, bold) for each element and frame, in class diagrams too, without changing the background
+- Style panel: "Package shape" (for example, plain rectangles around packages) and "Class border color"
+
+### Fixed
+
+- Arrows that have both a direction and a color (such as `-right[#green]->`) can now be selected and edited
+- Text inside a positioned legend (`legend right`) is no longer treated as diagram elements
+
 ## [0.3.1] - 2026-11-30
 
 ### Improved

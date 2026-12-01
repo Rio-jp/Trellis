@@ -68,6 +68,61 @@ export function ShapeGlyph({ kind }: { kind: string }) {
           <path d="M3 9h16M3 13.5h16M10 9v9" />
         </svg>
       );
+    case "node":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <path d="M3 8l4-4h12v10l-4 4H3z" />
+          <path d="M3 8h12v10M15 8l4-4" />
+        </svg>
+      );
+    case "component":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <rect x="5" y="4" width="14" height="14" rx="1" />
+          <rect x="3" y="7" width="4" height="2.5" fill="var(--panel)" />
+          <rect x="3" y="12.5" width="4" height="2.5" fill="var(--panel)" />
+        </svg>
+      );
+    case "file":
+    case "artifact":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <path d="M5 3h8l4 4v12H5z" />
+          <path d="M13 3v4h4" />
+        </svg>
+      );
+    case "cloud":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <path d="M6.5 17a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 15.8 9a4 4 0 0 1 .2 8z" />
+        </svg>
+      );
+    case "storage":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <rect x="3" y="5" width="16" height="12" rx="5" />
+        </svg>
+      );
+    case "folder":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <path d="M3 6h6l1.5 2H19v10H3z" />
+        </svg>
+      );
+    case "frame":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <rect x="3" y="4" width="16" height="14" />
+          <path d="M3 8h6l1-2V4" />
+        </svg>
+      );
+    case "rectangle":
+    case "card":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <rect x="3" y="5" width="16" height="12" rx={kind === "card" ? 3 : 1.5} />
+        </svg>
+      );
     case "entity":
       return (
         <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
@@ -90,10 +145,15 @@ export function ShapeGlyph({ kind }: { kind: string }) {
 }
 
 export function RelationGlyph({ type }: { type: RelationType }) {
-  const dashed = type === "realization" || type === "dependency";
-  const line = <path d="M3 11H17" strokeDasharray={dashed ? "2.5 2" : undefined} />;
+  const dashed = type === "realization" || type === "dependency" || type === "bidirectionalDotted";
+  const both = type === "bidirectional" || type === "bidirectionalDotted";
+  const line = <path d={both ? "M4 11H18" : "M3 11H17"} strokeDasharray={dashed ? "2.5 2" : undefined} />;
   let head: React.ReactNode = null;
   switch (type) {
+    case "bidirectional":
+    case "bidirectionalDotted":
+      head = <path d="M15 7l4 4-4 4M7 7l-4 4 4 4" />;
+      break;
     case "directed":
     case "dependency":
       head = <path d="M15 7l4 4-4 4" />;

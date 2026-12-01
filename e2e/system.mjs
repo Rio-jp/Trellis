@@ -16,7 +16,7 @@ const BASE = arg("--url", process.env.TRELLIS_URL ?? "http://localhost:1420/");
 const PER_KIND = Number(arg("--limit", "2"));
 // UI language (labels below are matched per language).
 const LANG = arg("--lang", "ja") === "en" ? "en" : "ja";
-const TEMPLATES = ["class", "class-pattern", "class-domain", "object", "sequence", "sequence-advanced"];
+const TEMPLATES = ["class", "class-pattern", "class-domain", "object", "sequence", "sequence-advanced", "system-config", "software-config"];
 const EDGE = [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
@@ -139,8 +139,8 @@ const targets = () =>
   }, PER_KIND);
 
 const TEMPLATE_LABELS = {
-  ja: { class: "クラス図", "class-pattern": "クラス図 (デザインパターン)", "class-domain": "クラス図 (ドメインモデル)", object: "オブジェクト図", sequence: "シーケンス図", "sequence-advanced": "シーケンス図 (応用)" },
-  en: { class: "Class diagram", "class-pattern": "Class diagram (design pattern)", "class-domain": "Class diagram (domain model)", object: "Object diagram", sequence: "Sequence diagram", "sequence-advanced": "Sequence diagram (advanced)" },
+  ja: { class: "クラス図", "class-pattern": "クラス図 (デザインパターン)", "class-domain": "クラス図 (ドメインモデル)", object: "オブジェクト図", sequence: "シーケンス図", "sequence-advanced": "シーケンス図 (応用)", "system-config": "システム構成図", "software-config": "ソフトウェア構成図" },
+  en: { class: "Class diagram", "class-pattern": "Class diagram (design pattern)", "class-domain": "Class diagram (domain model)", object: "Object diagram", sequence: "Sequence diagram", "sequence-advanced": "Sequence diagram (advanced)", "system-config": "System configuration", "software-config": "Software configuration" },
 };
 
 async function openTemplate(id) {

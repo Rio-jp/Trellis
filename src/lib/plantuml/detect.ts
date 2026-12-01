@@ -51,7 +51,7 @@ export const DIAGRAM_LABELS: Readonly<Record<DiagramType, string>> = localized({
 });
 
 /** Diagram types that support direct (visual) editing of their structure. */
-export const VISUAL_TYPES: DiagramType[] = ["class", "object", "sequence"];
+export const VISUAL_TYPES: DiagramType[] = ["class", "object", "sequence", "deployment"];
 
 const BLOCK_KINDS: Record<string, DiagramType> = {
   mindmap: "mindmap",
@@ -79,12 +79,14 @@ const RULES: Rule[] = [
   ["class", /^[\p{L}\p{N}_.$"]+\s*("[^"]*"\s*)?(<\|--|--\|>|<\|\.\.|\.\.\|>|\*--|--\*|o--|--o)/u, 2],
   ["object", /^(object|map)\s/i, 4],
   ["object", /^json\s/i, 2],
-  ["usecase", /^(usecase\b|\([^)]+\)|:[^:]+:\s*(as\b|-|<|$)|rectangle\b)/i, 2],
+  ["usecase", /^(usecase\b|\([^)]+\)|:[^:]+:\s*(as\b|-|<|$))/i, 2],
   ["usecase", /^actor\b/i, 1],
   ["activity", /^(start|stop|end|endif|endwhile|fork|end fork|repeat|detach|kill)\s*$/i, 3],
   ["activity", /^(:.*;?|if\s*\(.*\)\s*then|while\s*\(|elseif\s*\(|partition\b|swimlane|\|[^|]+\|)/i, 3],
   ["component", /^(component|interface|port|portin|portout|\[[^\]]+\])/i, 2],
   ["deployment", /^(node|artifact|cloud|database|storage|frame|folder|file|card|stack|agent|queue)\b/i, 2],
+  // Boxes and components also appear in use case / component diagrams: they only tip the balance.
+  ["deployment", /^(rectangle|component)\b/i, 1],
   ["state", /^(state\b|\[\*\])/i, 3],
   ["timing", /^(robust|concise|clock|binary|analog)\b/i, 4],
   ["timing", /^@[+\d]/, 2],

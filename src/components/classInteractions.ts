@@ -5,7 +5,7 @@
  */
 import { commit } from "../lib/actions";
 import { t } from "../lib/i18n";
-import { addRelation, updateRelation } from "../lib/plantuml/classEdits";
+import { addRelation, defaultRelation, updateRelation } from "../lib/plantuml/classEdits";
 import type { ClassModel, Relation } from "../lib/plantuml/classModel";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import type { CanvasRect, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
@@ -144,7 +144,7 @@ export function classHandles(model: ClassModel): HandleSpec {
         return;
       }
       const e = entityOf(s);
-      if (e && target !== e.id) commit(addRelation(model, e.id, target, "association"));
+      if (e && target !== e.id) commit(addRelation(model, e.id, target, defaultRelation(model.type)));
     },
   };
 }

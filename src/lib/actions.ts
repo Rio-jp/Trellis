@@ -39,9 +39,10 @@ export function paletteTypeFor(info: DiagramInfo, chosen: DiagramType | null): D
 /** The detected model, or one parsed as `type` so elements can be added to an empty/other diagram. */
 export function modelFor(info: DiagramInfo, type: DiagramType): VisualModel | null {
   // Class and object models are interchangeable for adding elements.
-  if (info.model && (info.model.type === "sequence") === (type === "sequence")) return info.model;
+  const family = (x: string) => (x === "object" ? "class" : x);
+  if (info.model && family(info.model.type) === family(type)) return info.model;
   const text = info.lines.join("\n");
-  if (type === "class" || type === "object") return parseClassModel(text, info.block, type);
+  if (type === "class" || type === "object" || type === "deployment") return parseClassModel(text, info.block, type);
   if (type === "sequence") return parseSequenceModel(text, info.block);
   return null;
 }
@@ -94,6 +95,7 @@ export const START_CHOICES: Array<{ type: DiagramType; label: MessageKey; hint: 
   { type: "activity", label: "diagram.activity", hint: "start.hint.activity" },
   { type: "state", label: "diagram.state", hint: "start.hint.state" },
   { type: "component", label: "diagram.component", hint: "start.hint.component" },
+  { type: "deployment", label: "diagram.deployment", hint: "start.hint.deployment" },
   { type: "er", label: "diagram.er", hint: "start.hint.er" },
   { type: "mindmap", label: "diagram.mindmap", hint: "start.hint.mindmap" },
   { type: "gantt", label: "diagram.gantt", hint: "start.hint.gantt" },

@@ -1,5 +1,5 @@
 /** Operations applied to several selected items at once. */
-import { deleteEntity, deleteRelation, setArrowColor, updateEntity, updateRelation } from "./classEdits";
+import { deleteEntity, deleteRelation, patchColorSpec, setArrowColor, updateEntity, updateRelation } from "./classEdits";
 import type { EditResult, LineEdit, Selection } from "./lineEdits";
 import { deleteMessage, deleteParticipant, messageNote, setSeqArrowColor, unwrapFragment, updateMessage, updateParticipant } from "./sequenceEdits";
 import { deleteNote, updateNote } from "./notes";
@@ -98,13 +98,14 @@ export function colorMany(model: VisualModel | null, sels: Selection[], color: s
       }
     } else if (sel.type === "entity") {
       const e = model.entities.find((x) => x.id === sel.id);
-      if (e) results.push(updateEntity(model, e, { color }));
+      // Only the background changes: a border color or a dashed border stays.
+      if (e) results.push(updateEntity(model, e, { color: patchColorSpec(e.decl.color, { back: color }) }));
     } else if (sel.type === "relation") {
       const r = model.relations.find((x) => x.line === sel.line);
       if (r) results.push(updateRelation(r, { arrow: setArrowColor(r.arrow, color) }));
     } else if (sel.type === "package") {
       const p = packageAt(model, sel.line);
-      if (p) results.push(updatePackage(p, { color }));
+      if (p) results.push(updatePackage(p, { color: patchColorSpec(p.decl.color, { back: color }) }));
     }
   }
   return mergeEdits(results);

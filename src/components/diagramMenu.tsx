@@ -7,11 +7,14 @@ import { colorMany } from "../lib/plantuml/batch";
 import {
   addEntity,
   addMember,
-  RELATION_LABELS,
+  defaultRelation,
+  DEPLOY_KINDS,
+  deployBaseName,
+  relationLabel,
   relationType,
+  relationTypesFor,
   reverseRelation,
   setRelationType,
-  type RelationType,
 } from "../lib/plantuml/classEdits";
 import type { ClassModel } from "../lib/plantuml/classModel";
 import {
@@ -20,14 +23,15 @@ import {
   deletePackageWithContents,
   entityPackage,
   moveToPackage,
-  PACKAGE_KINDS,
   packageAt,
+  packageKindsFor,
   packageTree,
   updatePackage,
   wrapInPackage,
 } from "../lib/plantuml/packageEdits";
 import type { DiagramType } from "../lib/plantuml/detect";
 import type { Selection } from "../lib/plantuml/lineEdits";
+import { plainLabel } from "../lib/plantuml/names";
 import {
   addMessage,
   addParticipant,
@@ -92,7 +96,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
     const parts = app.multi.filter((m) => m.type === "participant").map((m) => (m as { id: string }).id);
     const pack: MenuEntry[] =
       model && model.type !== "sequence" && boxes.length
-        ? [item(t("menu.wrapInNewPackage"), () => commitAndFocus(wrapInPackage(model, info.lines, boxes)), { icon: <FolderPlus size={14} /> })]
+        ? [item(t(model.type === "deployment" ? "menu.wrapInNewFrame" : "menu.wrapInNewPackage"), () => commitAndFocus(wrapInPackage(model, info.lines, boxes)), { icon: <FolderPlus size={14} /> })]
         : model?.type === "sequence" && parts.length
           ? [item(t("menu.wrapParticipants", { count: parts.length }), () => commitAndFocus(wrapInBox(model as SequenceModel, parts)), { icon: <FolderPlus size={14} /> })]
           : [];
@@ -108,7 +112,12 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
 
   if (!sel) {
     const entries: MenuEntry[] = [];
-    if ((type === "class" || type === "object") && model && model.type !== "sequence") {
+    if (type === "deployment" && model && model.type === "deployment") {
+      for (const k of DEPLOY_KINDS.slice(0, 4)) {
+        entries.push(item(t("menu.addKind", { kind: k.label }), () => commitAndFocus(addEntity(model, k.keyword, deployBaseName(k.keyword))), { icon: <Plus size={14} /> }));
+      }
+      entries.push(item(t("menu.addFrame"), () => commitAndFocus(addPackage(model)), { icon: <FolderPlus size={14} /> }));
+    } else if ((type === "class" || type === "object") && model && model.type !== "sequence") {
       const cm = model as ClassModel;
       if (type === "class") {
         entries.push(item(t("menu.addClass"), () => commitAndFocus(addEntity(cm, "class", "Class")), { icon: <Plus size={14} /> }));
@@ -136,9 +145,11 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
       if (!e) break;
       const isObject = model.type === "object" || e.kind === "object" || e.kind === "map";
       return [
-        { kind: "header", label: e.display },
+        { kind: "header", label: plainLabel(e.display) },
         item(t("menu.rename"), () => helpers.rename(sel), { icon: <Pencil size={14} />, hint: "F2" }),
-        ...(isObject
+        ...(model.type === "deployment"
+          ? []
+          : isObject
           ? [item(t("menu.addField"), () => commit(addMember(model, e, e.kind === "map" ? t("src.mapEntry") : t("src.objectField"))), { icon: <Plus size={14} /> })]
           : e.kind === "enum"
             ? [item(t("menu.addValue"), () => commit(addMember(model, e, "VALUE")), { icon: <Plus size={14} /> })]
@@ -147,12 +158,12 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
                 item(t("menu.addOperation"), () => commit(addMember(model, e, t("src.operation"))), { icon: <Plus size={14} /> }),
               ]),
         item(t("menu.attachNote"), () => addNoteFor(info, type, sel), { icon: <StickyNote size={14} /> }),
-        item(t("menu.drawRelation"), () => app.setTool({ kind: "relation", relation: "association", from: e.id }), { icon: <ArrowRight size={14} /> }),
+        item(t("menu.drawRelation"), () => app.setTool({ kind: "relation", relation: defaultRelation(model.type), from: e.id }), { icon: <ArrowRight size={14} /> }),
         ...packageEntries(info, model, sel, entityPackage(model, e)),
         { kind: "swatches", label: t("menu.background"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
         ...showInCode(sel),
-        del(sel, t("menu.deleteNamed", { name: e.display })),
+        del(sel, t("menu.deleteNamed", { name: plainLabel(e.display) })),
       ];
     }
     case "member": {
@@ -176,9 +187,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         item(t("menu.editLabel"), () => helpers.rename(sel), { icon: <Pencil size={14} />, hint: "F2" }),
         item(t("menu.reverse"), () => commit(reverseRelation(r)), { icon: <ArrowLeftRight size={14} /> }),
         { kind: "header", label: t("menu.kind") },
-        ...(Object.keys(RELATION_LABELS) as RelationType[]).map((t) =>
-          item(RELATION_LABELS[t], () => commit(setRelationType(r, t)), { checked: t === current }),
-        ),
+        ...relationTypesFor(model.type).map((t) => item(relationLabel(model.type, t), () => commit(setRelationType(r, t)), { checked: t === current })),
         { kind: "swatches", label: t("menu.lineColor"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
         ...showInCode(sel),
@@ -256,14 +265,18 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
       if (!p) break;
       const isObject = model.type === "object";
       return [
-        { kind: "header", label: p.display },
+        { kind: "header", label: plainLabel(p.display) },
         item(t("menu.rename"), () => helpers.rename(sel), { icon: <Pencil size={14} />, hint: "F2" }),
-        isObject
-          ? item(t("menu.addObject"), () => commitAndFocus(addEntityToPackage(model, p, "object", "obj")), { icon: <Plus size={14} /> })
-          : item(t("menu.addClass"), () => commitAndFocus(addEntityToPackage(model, p, "class", "Class")), { icon: <Plus size={14} /> }),
+        ...(model.type === "deployment"
+          ? DEPLOY_KINDS.slice(0, 4).map((k) => item(t("menu.addKind", { kind: k.label }), () => commitAndFocus(addEntityToPackage(model, p, k.keyword, deployBaseName(k.keyword))), { icon: <Plus size={14} /> }))
+          : [
+              isObject
+                ? item(t("menu.addObject"), () => commitAndFocus(addEntityToPackage(model, p, "object", "obj")), { icon: <Plus size={14} /> })
+                : item(t("menu.addClass"), () => commitAndFocus(addEntityToPackage(model, p, "class", "Class")), { icon: <Plus size={14} /> }),
+            ]),
         ...packageEntries(info, model, sel, packageAt(model, p.parent ?? -1) ?? null),
         { kind: "header", label: t("menu.kind") },
-        ...PACKAGE_KINDS.map((k) => item(k.label, () => commit(updatePackage(p, { keyword: k.keyword })), { checked: k.keyword === p.keyword.toLowerCase() })),
+        ...packageKindsFor(model.type).map((k) => item(k.label, () => commit(updatePackage(p, { keyword: k.keyword })), { checked: k.keyword === p.keyword.toLowerCase() })),
         { kind: "swatches", label: t("menu.background"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
         ...showInCode(sel),
@@ -313,11 +326,12 @@ function groupEntries(model: SequenceModel, p: SequenceModel["participants"][num
 function packageEntries(info: DiagramInfo, model: ClassModel, sel: Selection, current: ReturnType<typeof packageAt> | null): MenuEntry[] {
   const self = sel.type === "package" ? packageAt(model, sel.line) : undefined;
   const targets = packageTree(model).filter(({ p }) => p !== current && !(self && p.line >= self.line && p.endLine <= self.endLine));
+  const deploy = model.type === "deployment";
   return [
-    item(t("menu.wrapInNewPackage"), () => commitAndFocus(wrapInPackage(model, info.lines, [sel])), { icon: <FolderPlus size={14} /> }),
-    ...(current ? [item(t("menu.takeOutOf", { name: current.display }), () => commit(moveToPackage(model, info.lines, [sel], packageAt(model, current.parent ?? -1) ?? null)), { icon: <FolderOutput size={14} /> })] : []),
-    ...(targets.length ? [{ kind: "header", label: t("menu.moveToPackage") } as MenuEntry] : []),
-    ...targets.map(({ p, depth }) => item(`${"　".repeat(depth)}${p.display}`, () => commit(moveToPackage(model, info.lines, [sel], p)), { icon: <FolderInput size={14} /> })),
+    item(t(deploy ? "menu.wrapInNewFrame" : "menu.wrapInNewPackage"), () => commitAndFocus(wrapInPackage(model, info.lines, [sel])), { icon: <FolderPlus size={14} /> }),
+    ...(current ? [item(t("menu.takeOutOf", { name: plainLabel(current.display) }), () => commit(moveToPackage(model, info.lines, [sel], packageAt(model, current.parent ?? -1) ?? null)), { icon: <FolderOutput size={14} /> })] : []),
+    ...(targets.length ? [{ kind: "header", label: t(deploy ? "menu.moveToFrame" : "menu.moveToPackage") } as MenuEntry] : []),
+    ...targets.map(({ p, depth }) => item(`${"　".repeat(depth)}${plainLabel(p.display)}`, () => commit(moveToPackage(model, info.lines, [sel], p)), { icon: <FolderInput size={14} /> })),
   ];
 }
 

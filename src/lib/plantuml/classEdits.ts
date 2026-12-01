@@ -12,7 +12,9 @@ export type RelationType =
   | "realization"
   | "dependency"
   | "aggregation"
-  | "composition";
+  | "composition"
+  | "bidirectional"
+  | "bidirectionalDotted";
 
 export const RELATION_LABELS: Readonly<Record<RelationType, string>> = localized({
   association: "relation.association",
@@ -22,7 +24,36 @@ export const RELATION_LABELS: Readonly<Record<RelationType, string>> = localized
   dependency: "relation.dependency",
   aggregation: "relation.aggregation",
   composition: "relation.composition",
+  bidirectional: "relation.bidirectional",
+  bidirectionalDotted: "relation.bidirectionalDotted",
 });
+
+/** Relation kinds offered for each diagram type (palette, inspector, context menu). */
+export const CLASS_RELATIONS: RelationType[] = ["association", "directed", "inheritance", "realization", "dependency", "aggregation", "composition"];
+export const OBJECT_RELATIONS: RelationType[] = ["association", "directed", "aggregation", "composition", "dependency"];
+export const DEPLOY_RELATIONS: RelationType[] = ["directed", "bidirectional", "dependency", "bidirectionalDotted", "association"];
+
+/** Deployment diagrams talk about arrows and lines, not UML relationships. */
+const DEPLOY_RELATION_LABELS: Readonly<Record<string, string>> = localized({
+  directed: "relation.deploy.directed",
+  bidirectional: "relation.deploy.bidirectional",
+  dependency: "relation.deploy.dependency",
+  bidirectionalDotted: "relation.deploy.bidirectionalDotted",
+  association: "relation.deploy.association",
+});
+
+export function relationLabel(modelType: ClassModel["type"], type: RelationType): string {
+  return (modelType === "deployment" && DEPLOY_RELATION_LABELS[type]) || RELATION_LABELS[type];
+}
+
+/** Kind of a relation drawn by dragging a connection point: a plain line in UML, an arrow in configuration diagrams. */
+export function defaultRelation(modelType: ClassModel["type"]): RelationType {
+  return modelType === "deployment" ? "directed" : "association";
+}
+
+export function relationTypesFor(modelType: ClassModel["type"]): RelationType[] {
+  return modelType === "deployment" ? DEPLOY_RELATIONS : modelType === "object" ? OBJECT_RELATIONS : CLASS_RELATIONS;
+}
 
 /** Heads written on the *right* (`A --|> B`) and on the *left* (`B <|-- A`). */
 const RIGHT: Record<RelationType, [string, string]> = {
@@ -33,6 +64,8 @@ const RIGHT: Record<RelationType, [string, string]> = {
   dependency: [".", ">"],
   aggregation: ["-", "o"],
   composition: ["-", "*"],
+  bidirectional: ["-", ">"],
+  bidirectionalDotted: [".", ">"],
 };
 const LEFT_HEAD: Record<RelationType, string> = {
   association: "",
@@ -42,6 +75,8 @@ const LEFT_HEAD: Record<RelationType, string> = {
   dependency: "<",
   aggregation: "o",
   composition: "*",
+  bidirectional: "<",
+  bidirectionalDotted: "<",
 };
 
 const LEFT_HEADS = ["<|", "<", "*", "o", "#", "x", "}", "+", "^"];
@@ -81,6 +116,7 @@ export function relationType(arrow: string): RelationType {
   if (heads.includes("|>") || heads.includes("<|")) return dotted ? "realization" : "inheritance";
   if (heads.includes("*")) return "composition";
   if (heads.includes("o")) return "aggregation";
+  if (left === "<" && right === ">") return dotted ? "bidirectionalDotted" : "bidirectional";
   if (heads.includes(">") || heads.includes("<")) return dotted ? "dependency" : "directed";
   return "association";
 }
@@ -100,6 +136,7 @@ export function arrowFor(type: RelationType, opts: { leftHeaded?: boolean; body?
   const [line, rightHead] = RIGHT[type];
   const dotted = line === ".";
   const body = opts.body ? restyleBody(opts.body, dotted) : dotted ? ".." : "--";
+  if (type === "bidirectional" || type === "bidirectionalDotted") return `<${body}>`;
   if (opts.leftHeaded) return LEFT_HEAD[type] + body;
   return body + rightHead;
 }
@@ -182,12 +219,98 @@ export const OBJECT_KINDS: Array<{ kind: string; keyword: string; label: string 
   { kind: "map", keyword: "map", get label() { return t("entityKind.map"); } },
 ];
 
+/** Elements of deployment (system / software configuration) diagrams; the first ones are on the palette. */
+export const DEPLOY_KINDS: Array<{ kind: string; keyword: string; label: string }> = [
+  { kind: "rectangle", keyword: "rectangle", get label() { return t("deployKind.rectangle"); } },
+  { kind: "node", keyword: "node", get label() { return t("deployKind.node"); } },
+  { kind: "component", keyword: "component", get label() { return t("deployKind.component"); } },
+  { kind: "database", keyword: "database", get label() { return t("deployKind.database"); } },
+  { kind: "file", keyword: "file", get label() { return t("deployKind.file"); } },
+  { kind: "cloud", keyword: "cloud", get label() { return t("deployKind.cloud"); } },
+  { kind: "actor", keyword: "actor", get label() { return t("deployKind.actor"); } },
+  { kind: "artifact", keyword: "artifact", get label() { return t("deployKind.artifact"); } },
+  { kind: "storage", keyword: "storage", get label() { return t("deployKind.storage"); } },
+  { kind: "queue", keyword: "queue", get label() { return t("deployKind.queue"); } },
+  { kind: "folder", keyword: "folder", get label() { return t("deployKind.folder"); } },
+  { kind: "frame", keyword: "frame", get label() { return t("deployKind.frame"); } },
+  { kind: "card", keyword: "card", get label() { return t("deployKind.card"); } },
+  { kind: "agent", keyword: "agent", get label() { return t("deployKind.agent"); } },
+  { kind: "stack", keyword: "stack", get label() { return t("deployKind.stack"); } },
+  { kind: "collections", keyword: "collections", get label() { return t("deployKind.collections"); } },
+  { kind: "interface", keyword: "interface", get label() { return t("deployKind.interface"); } },
+];
+
+export function entityKindsFor(modelType: ClassModel["type"]) {
+  return modelType === "deployment" ? DEPLOY_KINDS : modelType === "object" ? OBJECT_KINDS : CLASS_KINDS;
+}
+
+/** Name for a new element of the kind (its label, e.g. "ノード" / "Node"). */
+export function deployBaseName(keyword: string): string {
+  if (keyword === "rectangle") return t("src.element");
+  const label = DEPLOY_KINDS.find((k) => k.keyword === keyword)?.label ?? keyword;
+  return label.replace(/[^\p{L}\p{N}_]/gu, "") || "Element";
+}
+
+// ---------------------------------------------------------------- colors
+
+/**
+ * A PlantUML color spec such as `#DAE8FC;line:red;line.dashed;text:blue`:
+ * background, border color, border style, text color.
+ */
+export interface ColorSpec {
+  back: string;
+  line: string;
+  lineStyle: "" | "dashed" | "dotted" | "bold";
+  text: string;
+  /** Parts not understood here, kept as written. */
+  rest: string[];
+}
+
+const withHash = (c: string) => (c && !c.startsWith("#") ? `#${c}` : c);
+
+export function parseColorSpec(spec: string): ColorSpec {
+  const out: ColorSpec = { back: "", line: "", lineStyle: "", text: "", rest: [] };
+  const s = spec.trim().replace(/^#/, "");
+  for (const part of s.split(";")) {
+    const p = part.trim();
+    let m: RegExpExecArray | null;
+    if (!p) continue;
+    if ((m = /^line:(.+)$/i.exec(p))) out.line = withHash(m[1]);
+    else if ((m = /^line\.(dashed|dotted|bold)$/i.exec(p))) out.lineStyle = m[1].toLowerCase() as ColorSpec["lineStyle"];
+    else if ((m = /^text:(.+)$/i.exec(p))) out.text = withHash(m[1]);
+    else if ((m = /^back:(.+)$/i.exec(p))) out.back = withHash(m[1]);
+    else if (!out.back && !/[:.]/.test(p)) out.back = withHash(p);
+    else out.rest.push(p);
+  }
+  return out;
+}
+
+export function formatColorSpec(c: ColorSpec): string {
+  const bare = (x: string) => x.replace(/^#/, "");
+  const parts = [
+    bare(c.back),
+    c.line && `line:${bare(c.line)}`,
+    c.lineStyle && `line.${c.lineStyle}`,
+    c.text && `text:${bare(c.text)}`,
+    ...c.rest,
+  ].filter(Boolean);
+  return parts.length ? `#${parts.join(";")}` : "";
+}
+
+/** Changes part of a color spec and keeps the rest (e.g. the background but not the dashed border). */
+export function patchColorSpec(spec: string, patch: Partial<Omit<ColorSpec, "rest">>): string {
+  return formatColorSpec({ ...parseColorSpec(spec), ...patch });
+}
+
 function declText(e: Entity, decl: NameDecl, keyword = e.keyword): string {
   return `${e.indent}${keyword} ${formatNameDecl(decl)}`;
 }
 
 export function addEntity(model: ClassModel, keyword: string, baseName: string): EditResult {
-  const name = uniqueName(baseName, model.entities.map((e) => e.id));
+  const name = uniqueName(baseName, [...model.entities.map((e) => e.id), ...model.packages.map((p) => p.id)]);
+  if (model.type === "deployment") {
+    return { edits: [{ kind: "insert", before: model.insertLine, lines: [`${keyword} ${quoteName(name)}`] }], select: { type: "entity", id: name } };
+  }
   const lines = [`${keyword} ${quoteName(name)} {`, `}`];
   // An object may be bare; a map needs at least one entry to be valid PlantUML.
   if (keyword === "object") lines.splice(0, 2, `object ${quoteName(name)}`);

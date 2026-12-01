@@ -647,6 +647,86 @@ app2 --> s3
 `,
   },
   {
+    id: "system-config",
+    type: "deployment",
+    label: "システム構成図",
+    description: "利用者・サーバ・外部サービスと通信経路（枠・開発範囲・色分けした線・凡例）",
+    source: `@startuml
+title システム構成図
+left to right direction
+skinparam roundCorner 12
+skinparam defaultTextAlignment center
+
+rectangle "利用者" as Users #FFF2CC;line:D6B656 {
+  actor "PC\\n（ブラウザ）" as PC
+  actor "スマートフォン\\n（アプリ）" as Phone
+}
+cloud "インターネット" as Internet
+rectangle "データセンター" as DC #DAE8FC;line:6C8EBF {
+  rectangle "開発範囲" as Scope #line:red;line.dashed {
+    node "Webサーバ" as Web #FFFFFF
+    node "APサーバ" as AP #FFFFFF
+  }
+  database "DBサーバ" as DB #FFFFFF
+}
+rectangle "メール配信サービス" as Mail #F5F5F5
+
+PC --> Internet : HTTPS
+Phone --> Internet : HTTPS
+Internet --> Web : HTTPS
+Web <-[#blue]-> AP : 社内LAN
+AP <-[#blue]-> DB : 社内LAN
+AP ..> Mail : SMTP
+
+legend right
+  <b>凡例</b>
+  ──▶ インターネット通信
+  <color:blue>──▶ 社内LAN</color>
+  ・・▶ 外部サービス連携
+  <color:red>- - - 開発範囲</color>
+endlegend
+@enduml
+`,
+  },
+  {
+    id: "software-config",
+    type: "deployment",
+    label: "ソフトウェア構成図",
+    description: "サーバ上のOS・アプリ・ライブラリ・ファイルと外部とのつながり",
+    source: `@startuml
+title ソフトウェア構成図
+skinparam roundCorner 12
+skinparam defaultTextAlignment center
+
+rectangle "APサーバ" as Server #DAE8FC;line:6C8EBF {
+  rectangle "Linux（Ubuntu 24.04）" as OS #FFFFFF {
+    component "業務アプリ" as App #D5E8D4
+    component "共通ライブラリ" as Lib #E1D5E7
+    file "設定ファイル\\n（app.yaml）" as Config #FFF2CC
+    file "ログファイル" as Log #FFF2CC
+  }
+}
+database "データベース" as DB #F5F5F5
+cloud "外部API" as Api #F5F5F5
+
+Config --> App : 読み込み
+App --> Log : 書き込み
+App --> Lib : 呼び出し
+App <..> DB : SQL
+App ..> Api : HTTPS
+
+legend right
+  <b>凡例</b>
+  ──▶ 呼び出し・ファイルアクセス
+  ・・▶ ネットワーク通信
+  <back:#D5E8D4> アプリケーション </back>
+  <back:#E1D5E7> ライブラリ </back>
+  <back:#FFF2CC> ファイル </back>
+endlegend
+@enduml
+`,
+  },
+  {
     id: "timing-signal",
     type: "timing",
     label: "タイミング図 (信号)",

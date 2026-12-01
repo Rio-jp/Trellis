@@ -4,7 +4,7 @@ import { MousePointer2, Search, StickyNote, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addNoteFor, commit, commitAndFocus, modelFor, paletteTypeFor, UML_PALETTE_TYPES } from "../lib/actions";
 import { blockInsertLine } from "../lib/plantuml/blocks";
-import { addEntity, CLASS_KINDS, OBJECT_KINDS, RELATION_LABELS, type RelationType } from "../lib/plantuml/classEdits";
+import { addEntity, CLASS_KINDS, DEPLOY_KINDS, deployBaseName, OBJECT_KINDS, relationLabel, relationTypesFor } from "../lib/plantuml/classEdits";
 import type { ClassModel } from "../lib/plantuml/classModel";
 import { DIAGRAM_LABELS, type DiagramType } from "../lib/plantuml/detect";
 import { addParticipant, FRAGMENT_DEFAULT_LABEL, insertStatement, MESSAGE_STYLES, wrapMessages, type FragmentKind } from "../lib/plantuml/sequenceEdits";
@@ -26,8 +26,6 @@ interface Item {
   run?: () => void;
 }
 
-const CLASS_RELATIONS: RelationType[] = ["association", "directed", "inheritance", "realization", "dependency", "aggregation", "composition"];
-const OBJECT_RELATIONS: RelationType[] = ["association", "directed", "aggregation", "composition", "dependency"];
 const FRAGMENTS: Array<{ kind: FragmentKind; label: MessageKey }> = [
   { kind: "alt", label: "palette.fragment.alt" },
   { kind: "opt", label: "palette.fragment.opt" },
@@ -60,18 +58,19 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
     run: () => addNoteFor(info, type, useApp.getState().selection),
   });
 
-  if (type === "class" || type === "object") {
+  if (type === "class" || type === "object" || type === "deployment") {
     const model = modelFor(info, type) as ClassModel;
-    const kinds = type === "class" ? CLASS_KINDS.slice(0, 6) : OBJECT_KINDS;
+    const kinds = type === "class" ? CLASS_KINDS.slice(0, 6) : type === "deployment" ? DEPLOY_KINDS.slice(0, 10) : OBJECT_KINDS;
     for (const k of kinds) {
-      const base = type === "class" ? (k.kind === "interface" ? "Interface" : k.kind === "enum" ? "Enum" : "Class") : "obj";
+      const base = type === "class" ? (k.kind === "interface" ? "Interface" : k.kind === "enum" ? "Enum" : "Class") : type === "deployment" ? deployBaseName(k.keyword) : "obj";
       items.push({ key: `add-${k.kind}`, label: k.label, section: t("palette.section.elements"), glyph: <ShapeGlyph kind={k.kind} />, keywords: k.keyword, run: () => commitAndFocus(addEntity(model, k.keyword, base)) });
     }
-    for (const r of type === "class" ? CLASS_RELATIONS : OBJECT_RELATIONS) {
-      items.push({ key: `rel-${r}`, label: RELATION_LABELS[r], section: t("palette.section.relations"), glyph: <RelationGlyph type={r} />, keywords: r, tool: { kind: "relation", relation: r } });
+    for (const r of relationTypesFor(model.type)) {
+      items.push({ key: `rel-${r}`, label: relationLabel(model.type, r), section: t("palette.section.relations"), glyph: <RelationGlyph type={r} />, keywords: r, tool: { kind: "relation", relation: r } });
     }
     items.push(note());
-    items.push({ key: "package", label: t("palette.package"), section: t("palette.section.common"), glyph: text("▭"), keywords: t("palette.packageKeywords"), run: () => {
+    const isDeploy = type === "deployment";
+    items.push({ key: "package", label: isDeploy ? t("palette.frame") : t("palette.package"), section: t("palette.section.common"), glyph: text("▭"), keywords: isDeploy ? t("palette.frameKeywords") : t("palette.packageKeywords"), run: () => {
         // Wraps the selected classes; otherwise a new package with one class (an empty one is not drawn).
         const app = useApp.getState();
         const sels = (app.multi.length ? app.multi : app.selection ? [app.selection] : []).filter((x) => x.type === "entity" || x.type === "package");

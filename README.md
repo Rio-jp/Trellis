@@ -27,7 +27,7 @@ No need to memorize the syntax — and what you save is plain PlantUML source.
 PlantUML lets you write diagrams as text, but learning the syntax takes time.
 In Trellis you click and drag on the diagram itself, and every operation becomes an edit to the PlantUML source.
 
-- **Edit on the diagram** — in class, object, and sequence diagrams you can add elements, rename them, draw relations, and reorder things with the mouse
+- **Edit on the diagram** — in class, object, sequence, and deployment (system / software configuration) diagrams you can add elements, rename them, draw relations, and reorder things with the mouse
 - **The source is the single source of truth** — every GUI operation is recorded as a source edit. Hand-edit the code and the GUI follows instantly; Undo/Redo is shared across all modes
 - **Saves plain `.puml` files** — drop them into existing repositories, docs, and CI. No proprietary format
 - **Nothing else to install** — PlantUML (MIT build) and a Java runtime are bundled. Works fully offline; small diagrams re-render in about 10 ms
@@ -99,7 +99,7 @@ Download from the [latest release](https://github.com/Rio-jp/Trellis/releases/la
 </details>
 
 <details>
-<summary><b>Direct editing</b> (class, object, and sequence diagrams)</summary>
+<summary><b>Direct editing</b> (class, object, sequence, and deployment diagrams)</summary>
 
 - Add elements, rename them (double-click / F2), delete them (Delete)
 - Relations and messages: pick a tool, then drag between elements
