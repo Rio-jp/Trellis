@@ -87,6 +87,7 @@ export const en: Messages = {
   "doc.untitled": "Untitled",
   "doc.untitledN": "Untitled-{n}",
 
+  "drag.items": { one: "{count} item", other: "{count} items" },
   "drag.intoGroup": "into \"{name}\", ",
   "drag.moveInto": "Move into \"{name}\"",
   "drag.moveTo": "Move to {name}",
@@ -131,7 +132,7 @@ export const en: Messages = {
 
   "handle.messageFrom": "Drag to change the sender",
   "handle.messageTo": "Drag to change the receiver",
-  "handle.newMessage": "Drag to draw a message (it goes in at the height where you drop it)",
+  "handle.newMessage": "Drag to draw a message (it goes in at this height)",
   "handle.newRelation": "Drag to draw a relation (the target is placed on this side)",
   "handle.placeAt": "{name}: {dir}",
   "handle.relationFrom": "Drag to change the source",

@@ -1,4 +1,4 @@
-import type { EditResult, LineEdit } from "./lineEdits";
+import type { EditResult, LineEdit, Selection } from "./lineEdits";
 import { localized, t } from "../i18n";
 import { escapeRegExp, formatNameDecl, parseNameDecl, quoteName, renameInLine, uniqueName, unquote, type NameDecl } from "./names";
 import { updateNote } from "./notes";
@@ -411,6 +411,43 @@ export function moveMessageToSlot(model: SequenceModel, lines: string[], m: Mess
     ],
     select: { type: "message", line: newLine },
   };
+}
+
+/** Moves several messages together (in their order) to a slot among the other messages. */
+export function moveMessagesToSlot(model: SequenceModel, lines: string[], ms: Message[], slot: MessageSlot): EditResult & { selectAll: Selection[] } {
+  const moving = [...ms].sort((a, b) => a.line - b.line);
+  const set = new Set(moving);
+  const others = model.messages.filter((x) => !set.has(x));
+  const before = slotInsertLine(model, others, slot, lines);
+  const neighbour = slot.before ? others[slot.index] : others[slot.index - 1];
+  const indent = neighbour ? /^\s*/.exec(lines[neighbour.line] ?? "")?.[0] ?? "" : /^\s*/.exec(lines[moving[0].line] ?? "")?.[0] ?? "";
+  const first = before - moving.filter((m) => m.line < before).length;
+  // Already there (a contiguous block dropped onto itself).
+  const contiguous = moving.every((m, i) => i === 0 || m.line === moving[i - 1].line + 1);
+  if (contiguous && first === moving[0].line) return { edits: [], selectAll: [] };
+  const selectAll: Selection[] = moving.map((_, i) => ({ type: "message", line: first + i }));
+  return {
+    edits: [
+      ...moving.map((m): LineEdit => ({ kind: "delete", line: m.line, endLine: m.line })),
+      { kind: "insert", before, lines: moving.map((m) => indent + (lines[m.line] ?? "").trimStart()) },
+    ],
+    select: selectAll[selectAll.length - 1],
+    selectAll,
+  };
+}
+
+/** Moves several participants together (in their display order) to position `index` among the others. */
+export function moveParticipantsTo(model: SequenceModel, ps: Participant[], index: number, box?: SeqBox | null): EditResult {
+  const moving = model.participants.filter((p) => ps.includes(p));
+  const rest = model.participants.filter((p) => !ps.includes(p));
+  const target = Math.max(0, Math.min(index, rest.length));
+  const order = [...rest.slice(0, target), ...moving, ...rest.slice(target)];
+  if (box === undefined && order.every((q, i) => q === model.participants[i])) return { edits: [] };
+  const { edits } = writeDeclarations(
+    model,
+    order.map((q) => ({ p: q, box: moving.includes(q) && box !== undefined ? box : boxOf(model, q) })),
+  );
+  return { edits, select: { type: "participant", id: moving[moving.length - 1].id } };
 }
 
 /**

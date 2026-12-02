@@ -13,7 +13,7 @@ import { entityPackage, isWithin, moveToPackage, packageAt, renamePackage } from
 import { boxAt, updateBox } from "../lib/plantuml/boxEdits";
 import { boxOf, PARTICIPANT_LABELS, type SeqBox } from "../lib/plantuml/sequenceModel";
 import type { EditResult, Selection } from "../lib/plantuml/lineEdits";
-import { moveMessage, moveParticipant, moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
+import { moveMessage, moveParticipant, moveParticipantsTo, moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
 import type { SequenceModel } from "../lib/plantuml/sequenceModel";
 import { buildHitMap, selectionKey } from "../lib/plantuml/svgMap";
 import type { DiagramInfo } from "../lib/useDiagram";
@@ -21,7 +21,7 @@ import { selKey, useApp } from "../store";
 import { t, useT } from "../lib/i18n";
 import { Preview, type CanvasRect, type ConnectSpec, type DragSpec, type Hit, type PreviewCtx } from "./Preview";
 import { classHandles } from "./classInteractions";
-import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag } from "./sequenceInteractions";
+import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove } from "./sequenceInteractions";
 
 export { commit };
 
@@ -159,18 +159,32 @@ function slotIndex(positions: number[], value: number): number {
 }
 
 /** Drag & drop semantics per diagram type (draw.io-like reordering). */
+/** The dragged item and everything selected with it (when it is part of a multi-selection). */
+function dragGroup(s: Selection): Selection[] {
+  const multi = useApp.getState().multi;
+  return multi.length > 1 && multi.some((m) => selKey(m) === selKey(s)) ? multi : [s];
+}
+
+const LONG_PRESS_MS = 350;
+
 function makeDragSpec(info: DiagramInfo): DragSpec | null {
   const model = info.model;
   if (!model) return null;
+  const ghostText = (s: Selection, el: Element) => {
+    const n = dragGroup(s).length;
+    return n > 1 ? t("drag.items", { count: n }) : (el.textContent ?? "").trim().slice(0, 40);
+  };
 
   if (model.type === "sequence") {
     const headRect = (ctx: PreviewCtx, id: string) => {
       const rects = ctx.rectsOf(`participant:${id}`);
       return rects.sort((a, b) => a.y - b.y)[0];
     };
+    /** Participants that move together with `id` (the multi-selection it is part of). */
+    const movingIds = (id: string) => new Set(dragGroup({ type: "participant", id }).filter((x) => x.type === "participant").map((x) => (x as { id: string }).id));
     const participantSlots = (ctx: PreviewCtx, id: string) =>
       model.participants
-        .filter((p) => p.id !== id)
+        .filter((p) => !movingIds(id).has(p.id))
         .map((p) => ({ p, r: headRect(ctx, p.id) }))
         .filter((x): x is { p: (typeof model.participants)[number]; r: CanvasRect } => !!x.r)
         .sort((a, b) => center(a.r).x - center(b.r).x);
@@ -190,7 +204,10 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     };
 
     return {
-      canDrag: (s) => s.type === "participant" || s.type === "message",
+      // Participants are moved by their head / foot box after a long press; messages at once.
+      canDrag: (s, el) => s.type === "message" || (s.type === "participant" && !!el?.closest("g.participant-head, g.participant-tail")),
+      holdMs: (s) => (s.type === "participant" ? LONG_PRESS_MS : 0),
+      ghostText,
       preview: (s, p, ctx) => {
         if (s.type === "participant") {
           const slots = participantSlots(ctx, s.id);
@@ -212,9 +229,20 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
         if (s.type === "participant") {
           const part = model.participants.find((x) => x.id === s.id);
           const slots = participantSlots(ctx, s.id);
-          if (part) commit(moveParticipantTo(model, part, slotIndex(slots.map((x) => center(x.r).x), p.x), model.boxes.length ? boxUnder(ctx, p) : undefined));
+          const index = slotIndex(slots.map((x) => center(x.r).x), p.x);
+          const box = model.boxes.length ? boxUnder(ctx, p) : undefined;
+          const ids = movingIds(s.id);
+          if (ids.size > 1) commit(moveParticipantsTo(model, model.participants.filter((q) => ids.has(q.id)), index, box));
+          else if (part) commit(moveParticipantTo(model, part, index, box));
         } else if (s.type === "message") {
-          messageDrag.drop(s, p, ctx);
+          const lines = dragGroup(s).filter((x) => x.type === "message").map((x) => (x as { line: number }).line);
+          if (lines.length > 1) {
+            const r = sequenceMessagesMove(model, info.lines, lines, p, ctx);
+            if (r?.edits.length) {
+              commit(r);
+              useApp.getState().setMulti(r.selectAll);
+            }
+          } else messageDrag.drop(s, p, ctx);
         }
       },
     };
@@ -251,17 +279,26 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     }
     return best;
   };
+  /** Where the dragged elements / packages (with the rest of the selection) would go. */
   const packageDrop = (s: Selection, pt: { x: number; y: number }, ctx: PreviewCtx) => {
+    const group = dragGroup(s).filter((x) => x.type === "entity" || x.type === "package");
+    const items = group.length ? group : [s];
+    const parentOf = (x: Selection) => {
+      const pkg = x.type === "package" ? packageAt(model, x.line) : undefined;
+      const e = x.type === "entity" ? model.entities.find((y) => y.id === x.id) : undefined;
+      return pkg ? packageAt(model, pkg.parent ?? -1) ?? null : e ? entityPackage(model, e) : undefined;
+    };
     const dragged = s.type === "package" ? packageAt(model, s.line) : undefined;
-    const e = s.type === "entity" ? model.entities.find((x) => x.id === s.id) : undefined;
-    if (!dragged && !e) return null;
-    const parent = dragged ? packageAt(model, dragged.parent ?? -1) ?? null : entityPackage(model, e!);
+    if (parentOf(s) === undefined) return null;
     const target = packageUnder(ctx, pt, dragged);
-    return target === parent ? null : { target };
+    // A package can not go into itself (or anything inside it).
+    if (target && items.some((x) => x.type === "package" && isWithin(target, packageAt(model, x.line)!))) return null;
+    return items.every((x) => parentOf(x) === target) ? null : { target, items };
   };
 
   return {
     canDrag: (s) => s.type === "member" || s.type === "entity" || s.type === "package",
+    ghostText,
     preview: (s, p, ctx) => {
       if (s.type === "entity" || s.type === "package") {
         const drop = packageDrop(s, p, ctx);
@@ -292,7 +329,11 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     drop: (s, p, ctx) => {
       if (s.type === "entity" || s.type === "package") {
         const drop = packageDrop(s, p, ctx);
-        if (drop) commit(moveToPackage(model, info.lines, [s], drop.target));
+        if (drop) {
+          commit(moveToPackage(model, info.lines, drop.items, drop.target));
+          const entities = drop.items.filter((x) => x.type === "entity");
+          if (drop.items.length > 1 && entities.length) useApp.getState().setMulti(entities);
+        }
         return;
       }
       if (s.type !== "member") return;

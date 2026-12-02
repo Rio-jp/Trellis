@@ -6,7 +6,7 @@ import { findBlocks } from "./blocks";
 import { deleteMany } from "./batch";
 import { addBox, addParticipantToBox, boxAt, boxMembers, moveToBox, unwrapBox, updateBox, wrapInBox } from "./boxEdits";
 import { applyLineEditsToText, type EditResult } from "./lineEdits";
-import { addParticipantAt, fragmentSkeleton, moveParticipant, moveParticipantTo } from "./sequenceEdits";
+import { addParticipantAt, fragmentSkeleton, moveMessagesToSlot, moveParticipant, moveParticipantsTo, moveParticipantTo } from "./sequenceEdits";
 import { boxOf, parseSequenceModel } from "./sequenceModel";
 import { buildHitMap, sanitizeSvg } from "./svgMap";
 
@@ -126,3 +126,28 @@ describe("adding a participant where it is dropped", () => {
     expect(fragmentSkeleton("alt", "A", "B").filter((l) => l.startsWith("else"))).toHaveLength(1);
   });
 });
+
+describe("moving several selected items together", () => {
+  it("moves participants as a block, keeping their order", () => {
+    const m = model();
+    // Dropped at the right end, outside every group (Stock leaves 業務層).
+    const out = apply(moveParticipantsTo(m, [part(m, "利用者"), part(m, "Stock")], 4, null));
+    expect(model(out).participants.map((p) => p.id)).toEqual(["注文サービス", "DB", "利用者", "Stock"]);
+    // Without a group given, each keeps its group (members of a group stay together).
+    const kept = apply(moveParticipantsTo(m, [part(m, "利用者")], 4));
+    expect(model(kept).participants.map((p) => p.id)).toEqual(["注文サービス", "Stock", "DB", "利用者"]);
+  });
+
+  it("moves messages as a block to a slot among the others", () => {
+    const m = model();
+    const lines = SRC.split("\n");
+    // 注文 and 引当 go after 更新 (the only other message).
+    const r = moveMessagesToSlot(m, lines, m.messages.slice(0, 2), { index: 1, before: false });
+    const out = apply(r);
+    expect(model(out).messages.map((x) => x.label)).toEqual(["更新", "注文", "引当"]);
+    expect(r.selectAll.map((x) => (x as { line: number }).line).map((l) => out.split("\n")[l])).toEqual(["利用者 -> 注文サービス : 注文", "注文サービス -> Stock : 引当"]);
+    // Dropped where they already are: nothing changes.
+    expect(moveMessagesToSlot(m, lines, m.messages.slice(0, 2), { index: 0, before: true }).edits).toEqual([]);
+  });
+});
+

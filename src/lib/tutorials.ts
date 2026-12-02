@@ -219,7 +219,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "message",
         title: L("● からメッセージを引く", "Draw a message from a ●"),
-        body: L("参加者にマウスを乗せると左右に ● が出ます。● を送り先の線までドラッグし、入れたい高さで離します。", "Hover a participant: ● points appear on its sides. Drag one to the receiver's line and release at the height where the message should go."),
+        body: L("参加者の点線（ライフライン）にマウスを乗せると、その高さに ● が出ます。● を送り先の線までドラッグすると、その高さにメッセージが入り、そのままラベルを入力できます。", "Hover a participant's dashed lifeline: a ● appears at that height. Drag it to the receiver's line to add a message at that height, then type its label."),
         keys: ["●", L("ドラッグ", "Drag")],
         media: L("@startuml\nactor 利用者\nparticipant Web\n利用者 -> Web : メッセージ\n@enduml", "@startuml\nactor User\nparticipant Web\nUser -> Web : message\n@enduml"),
         done: more("messages"),
@@ -227,7 +227,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "reorder",
         title: L("ドラッグで順番を変える", "Drag to reorder"),
-        body: L("メッセージを上下にドラッグすると順番が変わります。参加者は左右にドラッグして並べ替えられます。", "Drag a message up or down to change its order. Drag participants sideways to reorder them."),
+        body: L("メッセージを上下にドラッグすると順番が変わります（Ctrl+クリックで複数選べば、まとめて動きます）。参加者は先頭か末尾の箱を長押ししてから左右へドラッグします。", "Drag a message up or down to change its order (Ctrl+click several to move them together). To reorder participants, press and hold their head or foot box, then drag sideways."),
         keys: [L("ドラッグ", "Drag")],
         media: L("@startuml\nA -> B : 2番目だった\nA -> B : 1番目だった\n@enduml", "@startuml\nA -> B : was second\nA -> B : was first\n@enduml"),
         done: sameCountChanged("messages"),

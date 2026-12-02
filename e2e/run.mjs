@@ -61,13 +61,16 @@ const entityCenter = (name) =>
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, top: r.top, left: r.left };
   }, name);
-const drag = async (from, to, steps = 12) => {
+const drag = async (from, to, steps = 12, holdMs = 0) => {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
+  if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
   for (let i = 1; i <= steps; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
   await new Promise((r) => setTimeout(r, 80));
   await page.mouse.up();
 };
+/** Participants are reordered by a long press on their head / foot, then a drag. */
+const holdDrag = (from, to, steps = 12) => drag(from, to, steps, 500);
 
 // ------------------------------------------------------------- class diagram
 await waitRender();
@@ -214,10 +217,14 @@ await waitRender();
 check("new tab opened", (await state(() => window.__trellis.useApp.getState().docs.length)) === 2);
 await shot("06-sequence");
 
-// Drag participant DB to the first position.
+// Drag participant DB to the first position: a quick drag does nothing, a long press moves it.
 const dbHead = await centerOf(".preview-paper g.participant-head", "DB");
 const userHead = await centerOf(".preview-paper g.participant-head", "利用者");
+const beforeQuick = await text();
 await drag(dbHead, { x: userHead.left - 10, y: userHead.y });
+await waitRender();
+check("a quick drag on a participant does not reorder it", (await text()) === beforeQuick);
+await holdDrag(dbHead, { x: userHead.left - 10, y: userHead.y });
 await waitRender();
 const seqText = await text();
 check("drag participant reorders declarations", seqText.indexOf("database DB") < seqText.indexOf("actor 利用者"));
@@ -591,11 +598,11 @@ check("double-click renames the group", /^box "サーバ側" #EEF4FF$/m.test(awa
 
 const headOf = (t) => centerOf(".preview-paper g.participant-head", t);
 const inv = await headOf("在庫DB");
-await drag(await headOf("画面"), { x: inv.x - 2, y: inv.y });
+await holdDrag(await headOf("画面"), { x: inv.x - 2, y: inv.y });
 await waitRender();
 check("dragging a participant into the group moves its declaration inside", /box "サーバ側" #EEF4FF\n(  .*\n)*  boundary 画面\n(  .*\n)*end box/.test(await text()) && (await noError()));
 const paperS = await centerOf(".preview-paper", "");
-await drag(await headOf("在庫DB"), { x: paperS.left + 4, y: (await headOf("顧客")).y });
+await holdDrag(await headOf("在庫DB"), { x: paperS.left + 4, y: (await headOf("顧客")).y });
 await waitRender();
 check("dragging it outside the group takes it out", /^database 在庫DB$/m.test(await text()) && (await noError()));
 
@@ -776,13 +783,18 @@ await page.keyboard.press("Escape");
 // Sequence: draw a message from a participant without picking a tool.
 await openSample("シーケンス図");
 const seqUser = await headOf("利用者");
-await page.mouse.move(seqUser.x, seqUser.y);
-await new Promise((r) => setTimeout(r, 120));
-const seqHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
-check("hovering a participant shows connection points", seqHandles.length >= 2, `${seqHandles.length}`);
 const seqDb = await headOf("DB");
 const seqLast = await centerOf(".preview-paper g.message", "エラー表示");
-await drag(seqHandles.sort((a, b) => b.x - a.x)[0], { x: seqDb.x, y: seqLast.y + 30 }, 16);
+// Hovering the head shows no point; hovering the dashed lifeline shows one at the pointer's height.
+await page.mouse.move(seqUser.x, seqUser.y);
+await new Promise((r) => setTimeout(r, 120));
+const onHead = (await page.$$(".grab-handle.connect")).length;
+const lifeY = seqLast.y + 30;
+await page.mouse.move(seqUser.x, lifeY);
+await new Promise((r) => setTimeout(r, 120));
+const seqHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+check("the ● appears on the lifeline at the pointer's height (not on the head)", onHead === 0 && seqHandles.length === 1 && Math.abs(seqHandles[0].y - lifeY) < 3, `${onHead} ${JSON.stringify(seqHandles)} y=${lifeY}`);
+if (seqHandles[0]) await drag(seqHandles[0], { x: seqDb.x, y: lifeY }, 16);
 await waitRender();
 const seqDrawn = await text();
 check("dragging from a participant adds a message where it is dropped", /エラー表示\n(\s*end\n)?(deactivate Web\n)?\s*利用者 -> DB : メッセージ/.test(seqDrawn) && (await noError()), seqDrawn.split("\n").slice(-6).join(" | "));
@@ -810,11 +822,49 @@ await waitRender();
 const looped = await text();
 check("dropping a loop on a message wraps it", /\nloop .+\n\s+Web -> DB : 会員を検索\n\s*end\n/.test(looped) && (await noError()), looped.replace(/\n/g, " | "));
 
+// Several selected messages are moved together.
+await page.keyboard.press("Escape");
+const msgAt = (label) => centerOf(".preview-paper g.message", label);
+let mc = await msgAt("トップ画面");
+await page.mouse.click(mc.x, mc.y);
+await page.keyboard.down("Control");
+mc = await msgAt("エラー表示");
+await page.mouse.click(mc.x, mc.y);
+await page.keyboard.up("Control");
+const topMsg = await msgAt("ログイン");
+await drag(await msgAt("トップ画面"), { x: topMsg.x, y: topMsg.y - 20 });
+await waitRender();
+const groupMoved = await text();
+check(
+  "dragging one of several selected messages moves them all",
+  groupMoved.indexOf("トップ画面") < groupMoved.indexOf("ログイン(") && groupMoved.indexOf("エラー表示") < groupMoved.indexOf("ログイン(") && (await noError()),
+  groupMoved.replace(/\n/g, " | "),
+);
+
 // Configuration diagram: drop a database into a frame.
 await openSample("システム構成図");
 await drag(await paletteCenter("データベース"), await centerOf(".preview-paper g.cluster text", "データセンター"), 16);
 await waitRender();
 check("dropping an element from the palette onto a frame adds it inside", /rectangle "データセンター" as DC [^\n]*\{[\s\S]*\n {2}database データベース\n\}/.test(await text()) && (await noError()));
+
+// Several selected elements are moved into a frame together.
+await page.keyboard.press("Escape");
+let gc = await entityCenter("メール配信サービス");
+await page.mouse.click(gc.x, gc.y);
+await page.keyboard.down("Control");
+gc = await entityCenter("インターネット");
+await page.mouse.click(gc.x, gc.y);
+await page.keyboard.up("Control");
+await drag(await entityCenter("メール配信サービス"), await centerOf(".preview-paper g.cluster text", "開発範囲"));
+await waitRender();
+const framed = await text();
+check(
+  "dragging one of several selected elements moves them all into the frame",
+  /rectangle "開発範囲" as Scope [^\n]*\{\n(\s{4}.*\n)*\s{4}cloud "インターネット" as Internet\n(\s{4}.*\n)*\s{2}\}/.test(framed) &&
+    /rectangle "開発範囲" as Scope [^\n]*\{\n(\s{4}.*\n)*\s{4}rectangle "メール配信サービス" as Mail[^\n]*\n(\s{4}.*\n)*\s{2}\}/.test(framed) &&
+    (await noError()),
+  framed.replace(/\n/g, " | "),
+);
 
 // The app starts in the mode used last time.
 await page.keyboard.press("Escape");

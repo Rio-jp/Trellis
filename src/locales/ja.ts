@@ -91,6 +91,7 @@ export const ja = {
   "doc.untitled": "無題",
   "doc.untitledN": "無題-{n}",
 
+  "drag.items": "{count} 件",
   "drag.intoGroup": "「{name}」へ・",
   "drag.moveInto": "「{name}」へ移動",
   "drag.moveTo": "{name} へ移動",
@@ -135,7 +136,7 @@ export const ja = {
 
   "handle.messageFrom": "ドラッグして送信元を変更",
   "handle.messageTo": "ドラッグして送信先を変更",
-  "handle.newMessage": "ドラッグしてメッセージを引く (離した高さに入ります)",
+  "handle.newMessage": "ドラッグしてメッセージを引く (この高さに入ります)",
   "handle.newRelation": "ドラッグして関係を引く (この ● の向きに接続先が並びます)",
   "handle.placeAt": "{name} を{dir}",
   "handle.relationFrom": "ドラッグして接続元を変更",
