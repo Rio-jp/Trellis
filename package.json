@@ -1,7 +1,7 @@
 {
   "name": "trellis",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A desktop editor for building PlantUML diagrams with clicks and drags",
   "license": "MIT",
   "author": "Rio",
