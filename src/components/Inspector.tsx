@@ -257,7 +257,7 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
         <Field label={t("insp.kind")}>
           <Select value={type} options={types.map((t) => ({ value: t, label: relationLabel(model.type, t) }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
         </Field>
-        <Field label={t("insp.direction")} hint={t("insp.directionHint")}>
+        <Field label={t("insp.direction")} hint={`${t("insp.directionHint")} (← ↑ ↓ →)`}>
           <Select
             value={arrowDirection(rel.arrow)}
             options={DIRECTIONS.map((d) => ({ value: d, label: DIRECTION_LABELS[d] }))}
@@ -561,13 +561,13 @@ function ParticipantPanel({ model, p, info }: { model: SequenceModel; p: Partici
           <ColorField value={p.decl.color} onChange={(v) => commit(updateParticipant(model, p, { color: v }))} />
         </Field>
         <BoxField model={model} ids={[p.id]} current={boxOf(model, p)} single={p} />
-        <Field label={t("insp.order")}>
+        <Field label={t("insp.order")} hint={t("insp.keysHint", { keys: "← →" })}>
           <div className="button-row">
-            <button className="btn" disabled={idx <= 0} onClick={() => commit(moveParticipant(model, p, -1))}>
-              <ArrowLeft size={14} /> {t("insp.left")}
+            <button className="btn" title={t("insp.keyTitle", { key: "←" })} disabled={idx <= 0} onClick={() => commit(moveParticipant(model, p, -1))}>
+              <ArrowLeft size={14} /> {t("insp.left")} <kbd className="kbd">←</kbd>
             </button>
-            <button className="btn" disabled={idx >= model.participants.length - 1} onClick={() => commit(moveParticipant(model, p, 1))}>
-              {t("insp.right")} <ArrowRight size={14} />
+            <button className="btn" title={t("insp.keyTitle", { key: "→" })} disabled={idx >= model.participants.length - 1} onClick={() => commit(moveParticipant(model, p, 1))}>
+              {t("insp.right")} <ArrowRight size={14} /> <kbd className="kbd">→</kbd>
             </button>
           </div>
         </Field>
@@ -640,13 +640,13 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
             onChange={(v) => commit(updateMessage(msg, { activation: v }))}
           />
         </Field>
-        <Field label={t("insp.sequenceOrder")}>
+        <Field label={t("insp.sequenceOrder")} hint={t("insp.keysHint", { keys: "↑ ↓" })}>
           <div className="button-row">
-            <button className="btn" disabled={idx <= 0} onClick={() => commit(moveMessage(model, info.lines, msg, -1))}>
-              <ArrowUp size={14} /> {t("insp.up")}
+            <button className="btn" title={t("insp.keyTitle", { key: "↑" })} disabled={idx <= 0} onClick={() => commit(moveMessage(model, info.lines, msg, -1))}>
+              <ArrowUp size={14} /> {t("insp.up")} <kbd className="kbd">↑</kbd>
             </button>
-            <button className="btn" disabled={idx >= model.messages.length - 1} onClick={() => commit(moveMessage(model, info.lines, msg, 1))}>
-              <ArrowDown size={14} /> {t("insp.down")}
+            <button className="btn" title={t("insp.keyTitle", { key: "↓" })} disabled={idx >= model.messages.length - 1} onClick={() => commit(moveMessage(model, info.lines, msg, 1))}>
+              <ArrowDown size={14} /> {t("insp.down")} <kbd className="kbd">↓</kbd>
             </button>
             <button className="btn" onClick={() => commit(updateMessage(msg, { from: msg.to, to: msg.from }))}>
               <ArrowLeftRight size={14} /> {t("insp.flip")}

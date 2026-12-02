@@ -744,18 +744,16 @@ await ctrl("v");
 await waitRender();
 check("Ctrl+C then Ctrl+V pastes a copy", /^class 会員2 \{$/m.test(await text()) && (await noError()));
 
-// Alt+arrows: the direction of a relation.
+// Arrow keys: the direction of a relation.
 await page.evaluate(() => {
   const s = window.__trellis.useApp.getState();
   const line = window.__trellis.getText().split("\n").findIndex((l) => l.startsWith("会員 "));
   s.select({ type: "relation", line });
 });
 await focusCanvas();
-await page.keyboard.down("Alt");
 await page.keyboard.press("ArrowLeft");
-await page.keyboard.up("Alt");
 await waitRender();
-check("Alt+arrow sets where the target of a relation goes", /^会員 "1" o-left- "0\.\.\*" 資料 : 借りる$/m.test(await text()) && (await noError()));
+check("an arrow key sets where the target of a relation goes", /^会員 "1" o-left- "0\.\.\*" 資料 : 借りる$/m.test(await text()) && (await noError()));
 
 // Double-click on empty space adds a class there.
 const emptySpot = await page.evaluate(() => {
@@ -825,7 +823,18 @@ mc = await msgAt("エラー表示");
 await page.mouse.click(mc.x, mc.y);
 await page.keyboard.up("Control");
 const topMsg = await msgAt("ログイン");
-await drag(await msgAt("トップ画面"), { x: topMsg.x, y: topMsg.y - 20 });
+{
+  // While dragging, the preview already shows both messages moving.
+  const from = await msgAt("トップ画面");
+  const to = { x: topMsg.x, y: topMsg.y - 20 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+  await new Promise((r) => setTimeout(r, 80));
+  const mid = await state(() => ({ arrows: document.querySelectorAll(".rubber-band .drop-arrow").length, dimmed: document.querySelectorAll(".preview-paper g.message.tr-dragging").length }));
+  check("the drag preview shows every selected message moving", mid.arrows === 2 && mid.dimmed === 2, JSON.stringify(mid));
+  await page.mouse.up();
+}
 await waitRender();
 const groupMoved = await text();
 check(

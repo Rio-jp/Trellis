@@ -21,7 +21,7 @@ import { selKey, useApp } from "../store";
 import { t, useT } from "../lib/i18n";
 import { Preview, type CanvasRect, type ConnectSpec, type DragSpec, type Hit, type PreviewCtx } from "./Preview";
 import { classHandles } from "./classInteractions";
-import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove } from "./sequenceInteractions";
+import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove, sequenceMessagesPreview } from "./sequenceInteractions";
 
 export { commit };
 
@@ -41,7 +41,7 @@ export function selectionLine(info: DiagramInfo, sel: Selection | null): number 
 
 /** Deletes every selected item (falls back to the primary selection). */
 /**
- * Alt+arrow: participants left/right, messages and members up/down, and the
+ * Arrow keys: participants left/right, messages and members up/down, and the
  * direction of a relation (where its target is placed).
  */
 function moveByKey(info: DiagramInfo, sel: Selection, key: string): EditResult | null {
@@ -216,10 +216,15 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
           const target = boxUnder(ctx, p);
           const current = part ? boxOf(model, part) : null;
           const where = target !== current ? (target ? t("drag.intoGroup", { name: target.title || t("src.group") }) : t("drag.outOfGroup")) : "";
-          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label: t("drag.toPosition", { where, n: idx + 1 }) };
+          const n = movingIds(s.id).size;
+          const label = t("drag.toPosition", { where, n: idx + 1 }) + (n > 1 ? ` (${t("drag.items", { count: n })})` : "");
+          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label };
         }
-        // A provisional arrow between the message's own participants.
-        if (s.type === "message") return messageDrag.preview(s, p, ctx);
+        // A provisional arrow between the message's own participants (one per message for a multi-selection).
+        if (s.type === "message") {
+          const lines = dragGroup(s).filter((x) => x.type === "message").map((x) => (x as { line: number }).line);
+          return lines.length > 1 ? sequenceMessagesPreview(model, lines, p, ctx) : messageDrag.preview(s, p, ctx);
+        }
         return null;
       },
       drop: (s, p, ctx) => {
@@ -301,7 +306,8 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
         const drop = packageDrop(s, p, ctx);
         if (!drop) return null;
         const r = drop.target ? ctx.rectsOf(`package:${drop.target.line}`)[0] : ctx.paper;
-        return { kind: "box", ...r, label: drop.target ? t("drag.moveInto", { name: drop.target.display }) : t("drag.outOfPackage") };
+        const where = drop.target ? t("drag.moveInto", { name: drop.target.display }) : t("drag.outOfPackage");
+        return { kind: "box", ...r, label: drop.items.length > 1 ? `${where} (${t("drag.items", { count: drop.items.length })})` : where };
       }
       if (s.type !== "member") return null;
       const target = targetEntity(ctx);
@@ -512,11 +518,12 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
           else if (k === "x") cutItems(cur);
           else duplicateItems(cur);
         }
-      } else if (e.altKey && e.key.startsWith("Arrow") && sel) {
+      } else if (e.key.startsWith("Arrow") && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && sel) {
+        // Only when it moves something: otherwise the keys keep scrolling the diagram.
         const r = moveByKey(cur, sel, e.key);
         if (r) {
           e.preventDefault();
-          commit(r);
+          if (r.edits.length) commit(r);
         }
       }
     };

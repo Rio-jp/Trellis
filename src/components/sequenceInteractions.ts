@@ -152,6 +152,27 @@ export function sequenceMessageDrag(model: SequenceModel, lines: string[]): Pick
   };
 }
 
+/** Preview of several selected messages moved together: one provisional arrow per message, stacked at the slot. */
+export function sequenceMessagesPreview(model: SequenceModel, messageLines: number[], p: { x: number; y: number }, ctx: PreviewCtx): DropIndicator | null {
+  const set = new Set(messageLines);
+  const moving = model.messages.filter((m) => set.has(m.line));
+  if (!moving.length) return null;
+  const ys = arrowYs(
+    ctx,
+    model.messages.filter((m) => !set.has(m.line)),
+  ).map((x) => x.y);
+  const y0 = slotY(ys, slotFromY(ys, p.y), p.y);
+  const items = moving
+    .map((m, i) => {
+      const g = arrowGeom(ctx, m);
+      if (!g) return null;
+      const a = provisional(model, m.from, m.to, g.fromX, g.toX, y0 + i * 18, m.kind === "return" ? "--" : m.arrow, m.label);
+      return a.kind === "arrow" ? { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, dashed: a.dashed, self: a.self, label: a.label } : null;
+    })
+    .filter((a): a is NonNullable<typeof a> => !!a);
+  return items.length ? { kind: "arrows", items, label: t("drag.items", { count: moving.length }) } : null;
+}
+
 /** Several selected messages moved together to the height p.y (slot among the others). */
 export function sequenceMessagesMove(model: SequenceModel, lines: string[], messageLines: number[], p: { x: number; y: number }, ctx: PreviewCtx) {
   const set = new Set(messageLines);

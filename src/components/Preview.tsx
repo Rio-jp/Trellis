@@ -36,7 +36,9 @@ export type DropIndicator =
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; label?: string }
   /** A provisional message/arrow drawn where the item would end up. */
   | { kind: "arrow"; x1: number; y1: number; x2: number; y2: number; label?: string; dashed?: boolean; self?: boolean }
-  | { kind: "box"; x: number; y: number; w: number; h: number; label?: string };
+  | { kind: "box"; x: number; y: number; w: number; h: number; label?: string }
+  /** Several provisional arrows (e.g. selected messages moved together). */
+  | { kind: "arrows"; items: Array<{ x1: number; y1: number; x2: number; y2: number; dashed?: boolean; self?: boolean; label?: string }>; label?: string };
 
 export interface Handle {
   id: string;
@@ -498,7 +500,10 @@ export function Preview(props: Props) {
         if (props.drag?.canDrag(g.hit.sel, g.hit.el)) {
           gesture.current = { kind: "drag", hit: g.hit };
           clearHover();
-          (mapRef.current?.byKey.get(selectionKey(g.hit.sel)) ?? [g.hit.el]).forEach((el) => el.classList.add("tr-dragging"));
+          // Part of a multi-selection: the whole selection moves (and is shown moving).
+          const key = selectionKey(g.hit.sel);
+          const keys = props.selectedKeys.length > 1 && props.selectedKeys.includes(key) ? props.selectedKeys : [key];
+          keys.forEach((k) => (mapRef.current?.byKey.get(k) ?? (k === key ? [g.hit.el] : [])).forEach((el) => el.classList.add("tr-dragging")));
           const text = props.drag.ghostText?.(g.hit.sel, g.hit.el) ?? (g.hit.el.textContent ?? "").trim().slice(0, 40);
           setGhost({ x: p.x, y: p.y, text });
         } else {
@@ -635,21 +640,8 @@ export function Preview(props: Props) {
               </g>
             )}
             {indicator?.kind === "box" && <rect className="drop-box" x={indicator.x} y={indicator.y} width={indicator.w} height={indicator.h} rx={4} />}
-            {indicator?.kind === "arrow" && (
-              <g className={`drop-arrow ${indicator.dashed ? "dashed" : ""}`}>
-                {indicator.self ? (
-                  <path d={`M${indicator.x1},${indicator.y1} h28 v14 h-28`} fill="none" markerEnd="url(#rb-arrow)" />
-                ) : (
-                  <line x1={indicator.x1} y1={indicator.y1} x2={indicator.x2} y2={indicator.y2} markerEnd="url(#rb-arrow)" />
-                )}
-                <circle cx={indicator.x1} cy={indicator.y1} r={3.5} />
-                {indicator.label && (
-                  <text x={indicator.self ? indicator.x1 + 34 : (indicator.x1 + indicator.x2) / 2} y={indicator.y1 - 6} textAnchor={indicator.self ? "start" : "middle"}>
-                    {indicator.label}
-                  </text>
-                )}
-              </g>
-            )}
+            {indicator?.kind === "arrow" && <ProvisionalArrow a={indicator} />}
+            {indicator?.kind === "arrows" && indicator.items.map((a, i) => <ProvisionalArrow key={i} a={a} />)}
           </svg>
         )}
         {props.interactive &&
@@ -657,7 +649,7 @@ export function Preview(props: Props) {
             <div key={h.id} className={`grab-handle ${h.variant ?? ""}`} title={h.title} style={{ left: h.x, top: h.y }} onPointerDown={startHandle(h)} />
           ))}
         {marqueeRect && <div className="marquee" style={{ left: marqueeRect.x, top: marqueeRect.y, width: marqueeRect.w, height: marqueeRect.h }} />}
-        {ghost && indicator?.kind !== "arrow" && (
+        {ghost && indicator?.kind !== "arrow" && indicator?.kind !== "arrows" && (
           <div className="drag-ghost" style={{ left: ghost.x + 14, top: ghost.y + 10 }}>
             {ghost.text}
             {indicator?.label && <span className="drag-ghost-hint">{indicator.label}</span>}
@@ -667,6 +659,21 @@ export function Preview(props: Props) {
       </div>
       {!props.svg && <div className="preview-empty">{props.emptyMessage}</div>}
     </div>
+  );
+}
+
+/** A provisional message / relation arrow while drawing or moving. */
+function ProvisionalArrow({ a }: { a: { x1: number; y1: number; x2: number; y2: number; dashed?: boolean; self?: boolean; label?: string } }) {
+  return (
+    <g className={`drop-arrow ${a.dashed ? "dashed" : ""}`}>
+      {a.self ? <path d={`M${a.x1},${a.y1} h28 v14 h-28`} fill="none" markerEnd="url(#rb-arrow)" /> : <line x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} markerEnd="url(#rb-arrow)" />}
+      <circle cx={a.x1} cy={a.y1} r={3.5} />
+      {a.label && (
+        <text x={a.self ? a.x1 + 34 : (a.x1 + a.x2) / 2} y={a.y1 - 6} textAnchor={a.self ? "start" : "middle"}>
+          {a.label}
+        </text>
+      )}
+    </g>
   );
 }
 
