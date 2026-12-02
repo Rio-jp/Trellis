@@ -176,6 +176,7 @@ export const en: Messages = {
   "messageStyle.lost.desc": "A message that never arrives",
   "messageStyle.reply.desc": "Return of a call (dashed)",
   "messageStyle.sync.desc": "Calls the receiver and waits until it finishes",
+  "insp.destroyUsedLater": "{name} is used further down, so it cannot be destroyed here",
   "insp.activation": "Activation bar",
   "insp.activationCreate": "Create receiver",
   "insp.activationDestroy": "Destroy receiver",

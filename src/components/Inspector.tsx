@@ -644,6 +644,10 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   const externalTo = [{ value: "]", label: t("insp.externalTo") }];
   const arrowOptions = MESSAGE_STYLES.map((s) => ({ value: s.arrow, label: s.label, title: t(`messageStyle.${s.style}.desc`), glyph: <MessageGlyph arrow={s.arrow} /> }));
   const name = (id: string) => (id === "[" || id === "]" ? t("insp.outside") : model.participants.find((p) => p.id === id)?.display ?? id);
+  // PlantUML rejects a destroyed participant that is still used further down (messages, activate ...).
+  const usedLater =
+    model.messages.some((x) => x.line > msg.line && (x.from === msg.to || x.to === msg.to)) ||
+    info.lines.slice(msg.line + 1).some((l) => /^\s*(activate|deactivate|destroy)\s+(\S+)/i.exec(l)?.[2]?.replace(/"/g, "") === msg.to);
   if (msg.kind === "return") {
     return (
       <>
@@ -691,7 +695,7 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
                 { value: "++", label: t("insp.activationOn") },
                 { value: "--", label: t("insp.activationOff") },
                 { value: "**", label: t("insp.activationCreate") },
-                { value: "!!", label: t("insp.activationDestroy") },
+                { value: "!!", label: t("insp.activationDestroy"), disabled: usedLater, title: usedLater ? t("insp.destroyUsedLater", { name: name(msg.to) }) : undefined },
               ].map((o) => ({ ...o, glyph: <ActivationGlyph value={o.value} /> }))}
               onChange={(v) => commit(updateMessage(msg, { activation: v }))}
             />

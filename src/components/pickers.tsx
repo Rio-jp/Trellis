@@ -34,6 +34,7 @@ export interface Choice {
   glyph: ReactNode;
   /** Longer explanation (tooltip). */
   title?: string;
+  disabled?: boolean;
 }
 
 /** Choices shown as what they look like (a drawn line, a shape) with a short name. */
@@ -51,6 +52,7 @@ export function ChoiceGrid(props: { value: string; options: Choice[]; onChange: 
             className={`choice ${on ? "active" : ""}`}
             data-value={o.value}
             title={o.title ?? o.label}
+            disabled={o.disabled && !on}
             onClick={() => !on && props.onChange(o.value)}
           >
             <span className="choice-glyph">{o.glyph}</span>

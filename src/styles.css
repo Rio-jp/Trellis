@@ -2761,3 +2761,13 @@ code {
   text-decoration: underline;
   font-size: inherit;
 }
+
+.choice:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.choice:disabled:hover {
+  border-color: var(--border);
+  color: var(--text-2);
+}

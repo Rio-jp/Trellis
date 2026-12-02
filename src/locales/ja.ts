@@ -180,6 +180,7 @@ export const ja = {
   "messageStyle.lost.desc": "相手に届かないメッセージ",
   "messageStyle.reply.desc": "呼び出しへの戻り (点線)",
   "messageStyle.sync.desc": "相手の処理を呼び出して終わるまで待つ",
+  "insp.destroyUsedLater": "{name} はこのあとも使われているので破棄できません",
   "insp.activation": "実行中の帯",
   "insp.activationCreate": "相手を生成",
   "insp.activationDestroy": "相手を破棄",
