@@ -12,7 +12,7 @@ import { PARTICIPANT_KINDS, PARTICIPANT_LABELS, type SequenceModel } from "../li
 import { snippetsFor } from "../lib/plantuml/snippets";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { useApp, type PlaceItem, type Tool } from "../store";
-import { RelationGlyph, ShapeGlyph } from "./glyphs";
+import { MessageGlyph, RelationGlyph, ShapeGlyph } from "./glyphs";
 import { t, useLang, useT, type MessageKey } from "../lib/i18n";
 
 interface Item {
@@ -117,7 +117,7 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
       },
     });
     for (const m of MESSAGE_STYLES) {
-      items.push({ key: `m-${m.style}`, label: m.label.replace(/\s+\S+$/, ""), section: t("palette.section.messages"), glyph: text(m.arrow), keywords: m.arrow, tool: { kind: "message", arrow: m.arrow } });
+      items.push({ key: `m-${m.style}`, label: m.label, section: t("palette.section.messages"), glyph: <MessageGlyph arrow={m.arrow} w={26} />, keywords: m.arrow, tool: { kind: "message", arrow: m.arrow } });
     }
     const [a, b] = [model.participants[0]?.id ?? "A", model.participants[1]?.id ?? model.participants[0]?.id ?? "B"];
     for (const f of FRAGMENTS) {

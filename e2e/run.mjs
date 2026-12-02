@@ -650,11 +650,7 @@ check("dragging a connection point draws an arrow", /^ノード -(right|left|up|
 const dev = await centerOf(".preview-paper g.cluster text", "データセンター");
 await page.mouse.click(dev.x, dev.y);
 await new Promise((r) => setTimeout(r, 100));
-const styleSelect = await page.evaluateHandle(() => {
-  const field = [...document.querySelectorAll(".inspector .field")].find((f) => f.querySelector(".field-label")?.textContent?.includes("枠線の種類"));
-  return field?.querySelector("select");
-});
-await styleSelect.select("dashed");
+await page.click('.inspector .choice-grid[aria-label="枠線の種類"] .choice[data-value="dashed"]');
 await waitRender();
 check("frame border can be made dashed (background kept)", /^rectangle "データセンター" as DC #DAE8FC;line:6C8EBF;line\.dashed \{$/m.test(await text()) && (await noError()));
 await shot("15-system-config");
@@ -697,10 +693,7 @@ if (labelEditor) {
   await waitRender();
 }
 check("typing the label right away writes it", /^書籍 -(right|left|up|down)-> 会員 : 所蔵$/m.test(await text()));
-const dirSelect = await page.evaluateHandle(() =>
-  [...document.querySelectorAll(".inspector .field")].find((f) => f.querySelector(".field-label")?.textContent?.startsWith("向き"))?.querySelector("select"),
-);
-await dirSelect.select("down");
+await page.click('.inspector .direction-pad .pad-btn[data-value="down"]');
 await waitRender();
 check("the direction can be changed from the panel", /^書籍 -down-> 会員 : 所蔵$/m.test(await text()) && (await noError()));
 // Double-click keeps it for several drawings until Esc.
@@ -842,6 +835,36 @@ check(
   groupMoved.indexOf("トップ画面") < groupMoved.indexOf("ログイン(") && groupMoved.indexOf("エラー表示") < groupMoved.indexOf("ログイン(") && (await noError()),
   groupMoved.replace(/\n/g, " | "),
 );
+
+// The panel shows the line shapes to pick from (no PlantUML syntax), and the bottom participants can be hidden.
+{
+  await page.keyboard.press("Escape");
+  const m = await msgAt("トップ画面");
+  await page.mouse.click(m.x, m.y);
+  await new Promise((r) => setTimeout(r, 100));
+  const panel = await state(() => ({
+    glyphs: document.querySelectorAll('.inspector .choice-grid[aria-label="矢印"] .choice svg').length,
+    syntax: [...document.querySelectorAll(".inspector .choice-label, .inspector .panel-subtitle")].some((e) => /->|-->/.test(e.textContent ?? "")),
+  }));
+  check("the message arrows are picked by their drawn shape", panel.glyphs === 6 && !panel.syntax, JSON.stringify(panel));
+  await page.click('.inspector .choice-grid[aria-label="矢印"] .choice[data-value="->>"]');
+  await waitRender();
+  await page.click('.inspector .choice-grid[aria-label="実行中の帯"] .choice[data-value="++"]');
+  await waitRender();
+  check("clicking a shape changes the arrow and the activation", /^\s*\S+ ->> \S+ \+\+ : トップ画面/m.test(await text()) && (await noError()));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.__trellis.useApp.getState().select(null));
+  await new Promise((r) => setTimeout(r, 100));
+  const footToggle = await page.$(".inspector .toggle");
+  await footToggle.click();
+  await waitRender();
+  const hidden = await text();
+  const tails = await state(() => document.querySelectorAll(".preview-paper g.participant-tail").length);
+  check("the bottom participants can be hidden from the panel", /^hide footbox$/m.test(hidden) && tails === 0 && (await noError()), `tails=${tails}`);
+  await (await page.$(".inspector .toggle")).click();
+  await waitRender();
+  check("and shown again", !/hide footbox/.test(await text()));
+}
 
 // Configuration diagram: drop a database into a frame.
 await openSample("システム構成図");
