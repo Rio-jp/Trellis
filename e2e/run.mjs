@@ -718,6 +718,61 @@ if (await page.$("input.inline-editor")) await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
 check("Esc ends the locked tool", (await toolState()).kind === "select");
 
+// Copy / paste / duplicate.
+const focusCanvas = () => page.evaluate(() => document.querySelector(".preview-scroll").focus());
+const ctrl = async (key) => {
+  await page.keyboard.down("Control");
+  await page.keyboard.press(key);
+  await page.keyboard.up("Control");
+};
+let ec = await entityCenter("書籍");
+await page.mouse.click(ec.x, ec.y);
+await focusCanvas();
+await ctrl("d");
+await waitRender();
+check(
+  "Ctrl+D duplicates the class with its members (selected)",
+  /^class 書籍2 \{\n {2}\+ISBN : String\n\}$/m.test(await text()) && (await state(() => window.__trellis.useApp.getState().selection?.id)) === "書籍2" && (await noError()),
+);
+ec = await entityCenter("会員");
+await page.mouse.click(ec.x, ec.y);
+await focusCanvas();
+await ctrl("c");
+await page.mouse.click(5, 300);
+await focusCanvas();
+await ctrl("v");
+await waitRender();
+check("Ctrl+C then Ctrl+V pastes a copy", /^class 会員2 \{$/m.test(await text()) && (await noError()));
+
+// Alt+arrows: the direction of a relation.
+await page.evaluate(() => {
+  const s = window.__trellis.useApp.getState();
+  const line = window.__trellis.getText().split("\n").findIndex((l) => l.startsWith("会員 "));
+  s.select({ type: "relation", line });
+});
+await focusCanvas();
+await page.keyboard.down("Alt");
+await page.keyboard.press("ArrowLeft");
+await page.keyboard.up("Alt");
+await waitRender();
+check("Alt+arrow sets where the target of a relation goes", /^会員 "1" o-left- "0\.\.\*" 資料 : 借りる$/m.test(await text()) && (await noError()));
+
+// Double-click on empty space adds a class there.
+const emptySpot = await page.evaluate(() => {
+  const paper = document.querySelector(".preview-paper svg").getBoundingClientRect();
+  for (let y = paper.top + 40; y < paper.bottom - 10; y += 8)
+    for (let x = paper.left + 10; x < paper.right - 10; x += 8) {
+      const el = document.elementFromPoint(x, y);
+      if (el?.closest(".preview-paper") && !el.closest("g.entity, g.link, g.cluster, text")) return { x, y };
+    }
+  return null;
+});
+const classesBefore = (await text()).match(/^class /gm)?.length ?? 0;
+if (emptySpot) await page.mouse.click(emptySpot.x, emptySpot.y, { count: 2 });
+await waitRender();
+check("double-click on empty space adds a class", ((await text()).match(/^class /gm)?.length ?? 0) === classesBefore + 1 && /^class Class \{$/m.test(await text()));
+await page.keyboard.press("Escape");
+
 // Sequence: draw a message from a participant without picking a tool.
 await openSample("シーケンス図");
 const seqUser = await headOf("利用者");

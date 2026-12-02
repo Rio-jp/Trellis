@@ -728,6 +728,7 @@ function Overview({ info }: { info: DiagramInfo }) {
             <li>{t("insp.tipVisual2")}</li>
             <li>{t("insp.tipVisual3")}</li>
             <li>{t("insp.tipVisual4")}</li>
+            <li>{t("insp.tipVisual5")}</li>
           </>
         ) : (
           <>

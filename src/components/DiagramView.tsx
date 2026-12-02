@@ -3,16 +3,17 @@ import { commit, commitAndLabel, isEmptyDiagram, paletteTypeFor, START_CHOICES, 
 import { updateNote } from "../lib/plantuml/notes";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { makePlaceSpec } from "./placeInteractions";
+import { canCopy, canPaste, copyItems, cutItems, duplicateItems, pasteItems } from "./clipboardActions";
 import { buildDiagramMenu } from "./diagramMenu";
 import { revealLine } from "../lib/editorBridge";
 import { deleteMany } from "../lib/plantuml/batch";
-import { addRelation, directionOf, moveMemberTo, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
+import { addRelation, deployBaseName, directionOf, moveMember, moveMemberTo, setArrowDirection, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
 import type { ClassModel, Package } from "../lib/plantuml/classModel";
 import { entityPackage, isWithin, moveToPackage, packageAt, renamePackage } from "../lib/plantuml/packageEdits";
 import { boxAt, updateBox } from "../lib/plantuml/boxEdits";
-import { boxOf, type SeqBox } from "../lib/plantuml/sequenceModel";
-import type { Selection } from "../lib/plantuml/lineEdits";
-import { moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
+import { boxOf, PARTICIPANT_LABELS, type SeqBox } from "../lib/plantuml/sequenceModel";
+import type { EditResult, Selection } from "../lib/plantuml/lineEdits";
+import { moveMessage, moveParticipant, moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
 import type { SequenceModel } from "../lib/plantuml/sequenceModel";
 import { buildHitMap, selectionKey } from "../lib/plantuml/svgMap";
 import type { DiagramInfo } from "../lib/useDiagram";
@@ -39,6 +40,43 @@ export function selectionLine(info: DiagramInfo, sel: Selection | null): number 
 }
 
 /** Deletes every selected item (falls back to the primary selection). */
+/**
+ * Alt+arrow: participants left/right, messages and members up/down, and the
+ * direction of a relation (where its target is placed).
+ */
+function moveByKey(info: DiagramInfo, sel: Selection, key: string): EditResult | null {
+  const m = info.model;
+  if (!m) return null;
+  const dir = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
+  const vertical = key === "ArrowUp" || key === "ArrowDown";
+  if (m.type === "sequence") {
+    if (sel.type === "participant" && !vertical) {
+      const p = m.participants.find((x) => x.id === sel.id);
+      return p ? moveParticipant(m, p, dir) : null;
+    }
+    if (sel.type === "message" && vertical) {
+      const msg = m.messages.find((x) => x.line === sel.line);
+      return msg ? moveMessage(m, info.lines, msg, dir) : null;
+    }
+    return null;
+  }
+  if (sel.type === "member" && vertical) {
+    const e = m.entities.find((x) => x.id === sel.id);
+    const member = e && [...e.members, ...e.extMembers].find((x) => x.line === sel.line);
+    if (!e || !member) return null;
+    const r = moveMember(info.lines, e, member, dir);
+    const list = e.members.includes(member) ? e.members : e.extMembers;
+    const other = list[list.indexOf(member) + dir];
+    return r.edits.length && other ? { ...r, select: { type: "member", id: e.id, line: other.line } } : r;
+  }
+  if (sel.type === "relation") {
+    const r = m.relations.find((x) => x.line === sel.line);
+    const d = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as const)[key as "ArrowUp"];
+    return r && d ? updateRelation(r, { arrow: setArrowDirection(r.arrow, d) }) : null;
+  }
+  return null;
+}
+
 export function deleteSelection(info: DiagramInfo, sel: Selection | null): boolean {
   const { multi } = useApp.getState();
   const targets = multi.length > 1 ? multi : sel ? [sel] : [];
@@ -383,6 +421,17 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
     return model.type === "sequence" ? sequenceHandles(model as SequenceModel, info.lines) : classHandles(model as ClassModel);
   }, [visual, tool, model, info.lines]);
   const place = useMemo(() => (visual ? makePlaceSpec(info, paletteTypeFor(info, paletteChoice)) : null), [visual, info, paletteChoice]);
+  // Double-click on empty space: a new element right there (a participant at that position in sequences).
+  const onDoubleEmpty = useCallback(
+    (p: { x: number; y: number }, ctx: PreviewCtx) => {
+      if (!place || !model || tool.kind !== "select") return;
+      if (model.type === "sequence") place.drop({ kind: "participant", participant: "participant", label: PARTICIPANT_LABELS.participant }, p, ctx);
+      else if (model.type === "deployment") place.drop({ kind: "entity", keyword: "rectangle", base: deployBaseName("rectangle"), label: "" }, p, ctx);
+      else if (model.type === "object") place.drop({ kind: "entity", keyword: "object", base: "obj", label: "" }, p, ctx);
+      else place.drop({ kind: "entity", keyword: "class", base: "Class", label: "" }, p, ctx);
+    },
+    [place, model, tool],
+  );
   const handleOwnerTypes: Selection["type"][] = ["message", "relation", "entity", "member", "participant"];
 
   // Keyboard shortcuts for the visual editor.
@@ -412,6 +461,25 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         const m = cur.model;
         if (m?.type === "sequence") setMulti(m.participants.map((p) => ({ type: "participant", id: p.id })));
         else if (m) setMulti(m.entities.map((x) => ({ type: "entity", id: x.id })));
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && ["c", "x", "v", "d"].includes(e.key.toLowerCase())) {
+        const k = e.key.toLowerCase();
+        if (k === "v") {
+          if (!canPaste(cur)) return;
+          e.preventDefault();
+          pasteItems(cur);
+        } else {
+          if (!canCopy(cur)) return;
+          e.preventDefault();
+          if (k === "c") copyItems(cur);
+          else if (k === "x") cutItems(cur);
+          else duplicateItems(cur);
+        }
+      } else if (e.altKey && e.key.startsWith("Arrow") && sel) {
+        const r = moveByKey(cur, sel, e.key);
+        if (r) {
+          e.preventDefault();
+          commit(r);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -508,6 +576,7 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         onHit={onHit}
         onMarquee={onMarquee}
         onDoubleHit={onDoubleHit}
+        onDoubleEmpty={onDoubleEmpty}
         connect={connect}
         connectSeed={connectSeed}
         drag={drag}

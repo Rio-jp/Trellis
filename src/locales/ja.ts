@@ -6,6 +6,8 @@
 export type Message = string | { one: string; other: string };
 
 export const ja = {
+  "clip.copied": "コピーしました",
+
   "color.none": "なし",
   "color.placeholder": "#RRGGBB / 色名",
 
@@ -285,7 +287,8 @@ export const ja = {
   "insp.tipVisual1": "図の要素をクリックして選択、ダブルクリックで名前を編集、右クリックでメニュー",
   "insp.tipVisual2": "パレットの部品はクリックで追加、図へドラッグで好きな場所に追加",
   "insp.tipVisual3": "要素にマウスを乗せて ● をドラッグすると関係・メッセージを引けます",
-  "insp.tipVisual4": "Delete で削除、Ctrl+Z で元に戻す",
+  "insp.tipVisual4": "Delete で削除、Ctrl+Z で元に戻す、Ctrl+D で複製、Alt+矢印で並べ替え",
+  "insp.tipVisual5": "空いている所をダブルクリックすると、そこに要素を追加",
   "insp.tipZoom": "ホイール+Ctrl で拡大縮小、空白をドラッグで移動",
   "insp.undeclared": " (未宣言)",
   "insp.unnamed": "(名前なし)",
@@ -323,12 +326,14 @@ export const ja = {
   "menu.background": "背景色",
   "menu.color": "色",
   "menu.colorAll": "色をまとめて変更",
+  "menu.copy": "コピー",
   "menu.delete": "削除",
   "menu.deleteMember": "メンバーを削除",
   "menu.deleteNamed": "「{name}」を削除",
   "menu.deleteWithContents": "中身ごと削除",
   "menu.direction": "向き (接続先を置く方向)",
   "menu.drawRelation": "ここから関係を引く",
+  "menu.duplicate": "複製",
   "menu.editLabel": "ラベルを編集",
   "menu.editLine": "この行を編集",
   "menu.editMember": "メンバーを編集",
@@ -344,6 +349,7 @@ export const ja = {
   "menu.moveToGroup": "グループへ移動",
   "menu.moveToPackage": "パッケージへ移動",
   "menu.moveUp": "上へ移動",
+  "menu.paste": "貼り付け",
   "menu.rename": "名前を変更",
   "menu.reverse": "向きを反転",
   "menu.selectAll": "すべて選択",
@@ -544,6 +550,8 @@ export const ja = {
   "settings.updates": "更新",
   "settings.wordWrap": "エディタで折り返す",
 
+  "shortcut.altArrow": "並べ替え・線の向き (図)",
+  "shortcut.clipboard": "コピー / 切り取り / 貼り付け / 複製 (図)",
   "shortcut.complete": "コード補完",
   "shortcut.copyImage": "画像をクリップボードにコピー",
   "shortcut.delete": "選択した要素を削除 (直接編集)",

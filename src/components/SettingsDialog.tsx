@@ -385,6 +385,8 @@ const SHORTCUT_GROUPS: Array<{ title: MessageKey; items: Array<[string, MessageK
     items: [
       ["Ctrl+Z / Ctrl+Y", "shortcut.undo"],
       ["Delete", "shortcut.delete"],
+      ["Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D", "shortcut.clipboard"],
+      ["Alt+←→↑↓", "shortcut.altArrow"],
       ["shortcutKey.rename", "shortcut.rename"],
       ["Esc", "shortcut.esc"],
       ["Ctrl+Space", "shortcut.complete"],

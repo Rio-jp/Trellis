@@ -2,6 +2,8 @@ import type { Messages } from "./ja";
 
 /** English UI messages. Typed against the Japanese keys: a missing or extra key is a type error. */
 export const en: Messages = {
+  "clip.copied": "Copied",
+
   "color.none": "None",
   "color.placeholder": "#RRGGBB / color name",
 
@@ -281,7 +283,8 @@ export const en: Messages = {
   "insp.tipVisual1": "Click an element to select it, double-click to rename, right-click for a menu",
   "insp.tipVisual2": "Click a palette part to add it, or drag it onto the diagram to place it",
   "insp.tipVisual3": "Hover an element and drag one of its ● points to draw a relation or message",
-  "insp.tipVisual4": "Delete to remove, Ctrl+Z to undo",
+  "insp.tipVisual4": "Delete to remove, Ctrl+Z to undo, Ctrl+D to duplicate, Alt+arrows to reorder",
+  "insp.tipVisual5": "Double-click empty space to add an element there",
   "insp.tipZoom": "Ctrl+wheel to zoom, drag empty space to pan",
   "insp.undeclared": " (undeclared)",
   "insp.unnamed": "(unnamed)",
@@ -319,12 +322,14 @@ export const en: Messages = {
   "menu.background": "Background color",
   "menu.color": "Color",
   "menu.colorAll": "Change color of all",
+  "menu.copy": "Copy",
   "menu.delete": "Delete",
   "menu.deleteMember": "Delete member",
   "menu.deleteNamed": "Delete \"{name}\"",
   "menu.deleteWithContents": "Delete with contents",
   "menu.direction": "Direction (where the target goes)",
   "menu.drawRelation": "Draw a relationship from here",
+  "menu.duplicate": "Duplicate",
   "menu.editLabel": "Edit label",
   "menu.editLine": "Edit this line",
   "menu.editMember": "Edit member",
@@ -340,6 +345,7 @@ export const en: Messages = {
   "menu.moveToGroup": "Move to group",
   "menu.moveToPackage": "Move to package",
   "menu.moveUp": "Move up",
+  "menu.paste": "Paste",
   "menu.rename": "Rename",
   "menu.reverse": "Reverse direction",
   "menu.selectAll": "Select all",
@@ -540,6 +546,8 @@ export const en: Messages = {
   "settings.updates": "Updates",
   "settings.wordWrap": "Wrap lines in the editor",
 
+  "shortcut.altArrow": "Reorder, line direction (diagram)",
+  "shortcut.clipboard": "Copy / cut / paste / duplicate (diagram)",
   "shortcut.complete": "Code completion",
   "shortcut.copyImage": "Copy image to the clipboard",
   "shortcut.delete": "Delete the selection (Visual mode)",

@@ -1,4 +1,6 @@
 /** Context menu entries for the diagram canvas (per selection type). */
+import { ClipboardPaste, Copy, CopyPlus } from "lucide-react";
+import { canCopy, canPaste, copyItems, duplicateItems, pasteItems } from "./clipboardActions";
 import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Code2, FolderInput, FolderOutput, FolderPlus, Maximize, MousePointerSquareDashed, Pencil, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { addNoteFor, commit, commitAndFocus, modelFor } from "../lib/actions";
 import { revealLine } from "../lib/editorBridge";
@@ -69,6 +71,15 @@ interface Helpers {
   noteSlot?: MessageSlot;
 }
 
+/** Copy / duplicate of the clicked item(s). */
+function clipEntries(info: DiagramInfo, sels: Selection[]): MenuEntry[] {
+  if (!canCopy(info, sels)) return [];
+  return [
+    item(t("menu.copy"), () => copyItems(info, sels), { icon: <Copy size={14} />, hint: "Ctrl+C" }),
+    item(t("menu.duplicate"), () => duplicateItems(info, sels), { icon: <CopyPlus size={14} />, hint: "Ctrl+D" }),
+  ];
+}
+
 export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Selection | null, helpers: Helpers): MenuEntry[] {
   const app = useApp.getState();
   const model = info.model ?? modelFor(info, type);
@@ -111,6 +122,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
       ...pack,
       { kind: "swatches", label: t("menu.colorAll"), onPick: (c) => commit(colorMany(model, app.multi, c)) },
       sep,
+      ...clipEntries(info, app.multi),
       del(null),
     ];
   }
@@ -138,6 +150,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
     }
     entries.push(item(type === "sequence" ? t("menu.addNoteHere") : t("menu.addNote"), () => addNoteFor(info, type, null, { slot: helpers.noteSlot }), { icon: <StickyNote size={14} /> }));
     entries.push(sep);
+    if (canPaste(info)) entries.push(item(t("menu.paste"), () => pasteItems(info), { icon: <ClipboardPaste size={14} />, hint: "Ctrl+V" }));
     entries.push(item(t("menu.selectAll"), () => selectAll(info), { icon: <MousePointerSquareDashed size={14} />, hint: "Ctrl+A" }));
     entries.push(item(t("menu.fit"), () => app.requestFit(), { icon: <Maximize size={14} />, hint: "Ctrl+Shift+F" }));
     return entries;
@@ -167,6 +180,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         ...packageEntries(info, model, sel, entityPackage(model, e)),
         { kind: "swatches", label: t("menu.background"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
+        ...clipEntries(info, [sel]),
         ...showInCode(sel),
         del(sel, t("menu.deleteNamed", { name: plainLabel(e.display) })),
       ];
@@ -221,6 +235,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         item(t("menu.toSelf"), () => commit(addMessage(sm, p.id, p.id))),
         { kind: "swatches", label: t("menu.color"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
+        ...clipEntries(info, [sel]),
         ...showInCode(sel),
         del(sel),
       ];
@@ -242,6 +257,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         ),
         { kind: "swatches", label: t("menu.lineColor"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
+        ...clipEntries(info, [sel]),
         ...showInCode(sel),
         del(sel),
       ];

@@ -83,6 +83,8 @@ interface Props {
   onHit?: (hit: Hit | null, opts: { additive: boolean }) => void;
   onMarquee?: (sels: Selection[], additive: boolean) => void;
   onDoubleHit?: (hit: Hit, canvas: HTMLElement) => void;
+  /** Double-click on empty space of the diagram (canvas coordinates). */
+  onDoubleEmpty?: (p: { x: number; y: number }, ctx: PreviewCtx) => void;
   onContext?: (hit: Hit | null, clientX: number, clientY: number, ctx: PreviewCtx, point: { x: number; y: number }) => void;
   connect?: ConnectSpec | null;
   /** Item the connection starts from, without a first click (e.g. chosen from a menu). */
@@ -568,9 +570,15 @@ export function Preview(props: Props) {
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    if (!props.interactive || !props.onDoubleHit) return;
+    if (!props.interactive || !mapRef.current) return;
     const hit = hitAt(document.elementFromPoint(e.clientX, e.clientY), e);
-    if (hit && canvasRef.current) props.onDoubleHit(hit, canvasRef.current);
+    if (hit && canvasRef.current) props.onDoubleHit?.(hit, canvasRef.current);
+    else if (!hit && props.onDoubleEmpty) {
+      // Only on the diagram itself, not the margin around it.
+      const ctx = ctxFor(null);
+      const p = toCanvas(e.clientX, e.clientY);
+      if (p.x >= ctx.paper.x && p.x <= ctx.paper.x + ctx.paper.w && p.y >= ctx.paper.y && p.y <= ctx.paper.y + ctx.paper.h) props.onDoubleEmpty(p, ctx);
+    }
   };
 
   return (
