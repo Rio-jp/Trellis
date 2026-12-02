@@ -20,6 +20,7 @@ Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.
 - Properties show line styles, arrows, shapes, and border styles as pictures instead of drop-downs, grouped into Basics, Line, Look, and Layout
 - Sequence diagrams: show or hide the participants at the bottom from the properties panel
 - Step-by-step tutorials for each diagram type (Help → Tutorials), which you can run again at any time
+- Updated an internal component to a version with a security fix
 
 ## [0.4.0] - 2026-12-01
 
