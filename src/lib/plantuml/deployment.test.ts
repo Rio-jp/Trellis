@@ -9,6 +9,10 @@ import {
   addEntity,
   addRelation,
   arrowColor,
+  arrowDirection,
+  directionOf,
+  reverseRelation,
+  setArrowDirection,
   parseColorSpec,
   patchColorSpec,
   relationType,
@@ -174,3 +178,43 @@ Subject ..> Widget
     expect(apply(SRC, colorMany(m, [{ type: "package", line: m.packages[0].line }], "#EEEEEE"))).toContain("package Base #EEEEEE;line:blue {");
   });
 });
+
+describe("placing the target with the direction a line is drawn in", () => {
+  const SRC = "@startuml\nnode A\nnode B\nA -[#green]-> B : x\n@enduml";
+  const m = () => parseClassModel(SRC, findBlocks(SRC)[0], "deployment");
+
+  it("writes, reads and clears the direction keeping heads, line style and color", () => {
+    expect(setArrowDirection("-->", "right")).toBe("-right->");
+    expect(setArrowDirection("..>", "down")).toBe(".down.>");
+    expect(setArrowDirection("<|--", "up")).toBe("<|-up-");
+    expect(setArrowDirection("-[#green]->", "left")).toBe("-[#green]left->");
+    expect(setArrowDirection("-right->", "")).toBe("-->");
+    for (const a of ["-right->", "-r->", "-[#red]right->", ".right.>"]) expect(arrowDirection(a), a).toBe("right");
+    expect(arrowDirection("-->")).toBe("");
+    expect(directionOf(40, 5)).toBe("right");
+    expect(directionOf(-3, -50)).toBe("up");
+  });
+
+  it("adds a relation in the drawn direction, still read back as a relation", () => {
+    const added = apply(SRC, addRelation(m(), "B", "A", "bidirectional", "down"));
+    expect(added).toContain("B <-down-> A");
+    const again = parseClassModel(added, findBlocks(added)[0], "deployment");
+    expect(again.relations.map((r) => arrowDirection(r.arrow))).toEqual(["", "down"]);
+  });
+
+  it("reads a plain line with a direction as a relation", () => {
+    const src = "@startuml\nclass A\nclass B\nA -right- B\nA .down. B\n@enduml";
+    const rels = parseClassModel(src, findBlocks(src)[0], "class").relations;
+    expect(rels.map((r) => [r.arrow, arrowDirection(r.arrow)])).toEqual([
+      ["-right-", "right"],
+      [".down.", "down"],
+    ]);
+  });
+
+  it("keeps the layout when a relation is reversed", () => {
+    const src = SRC.replace("A -[#green]-> B", "A -[#green]right-> B");
+    const r = parseClassModel(src, findBlocks(src)[0], "deployment").relations[0];
+    expect(apply(src, reverseRelation(r))).toContain("B -[#green]left-> A : x");
+  });
+});
+

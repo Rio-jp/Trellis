@@ -3,6 +3,11 @@ import { revealLine } from "../lib/editorBridge";
 import {
   addMember,
   arrowColor,
+  arrowDirection,
+  DIRECTION_LABELS,
+  DIRECTIONS,
+  setArrowDirection,
+  type Direction,
   deleteMember,
   deployBaseName,
   entityKindsFor,
@@ -251,6 +256,13 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
         </div>
         <Field label={t("insp.kind")}>
           <Select value={type} options={types.map((t) => ({ value: t, label: relationLabel(model.type, t) }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
+        </Field>
+        <Field label={t("insp.direction")} hint={t("insp.directionHint")}>
+          <Select
+            value={arrowDirection(rel.arrow)}
+            options={DIRECTIONS.map((d) => ({ value: d, label: DIRECTION_LABELS[d] }))}
+            onChange={(v) => commit(updateRelation(rel, { arrow: setArrowDirection(rel.arrow, v as Direction) }))}
+          />
         </Field>
         <Field label={t("insp.label")}>
           <CommitInput value={rel.label} placeholder={t("insp.relationLabelExample")} onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />

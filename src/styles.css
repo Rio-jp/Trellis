@@ -601,6 +601,7 @@ select {
 }
 
 .palette-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2190,4 +2191,428 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* A palette part being dragged onto the diagram. */
+.palette-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--panel);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+
+/* Drawing tool kept for several drawings (double-click). */
+.palette-lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------ tutorials
+   VS Code walkthrough style: cards with a progress bar, then steps + picture. */
+.modal.tutorial-modal {
+  width: min(1080px, 94vw);
+  height: min(720px, 88vh);
+}
+
+.modal-body.tutorial-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tut-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.tut-progress > div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.tut-list {
+  height: 100%;
+  overflow: auto;
+  padding: 18px 26px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tut-lead {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.tut-card {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 10px;
+  align-items: center;
+  padding: 12px 14px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.tut-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tut-card-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.tut-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tut-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.tut-card-desc {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.tut-card .tut-progress {
+  grid-column: 1 / -1;
+  margin: 0 -14px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tut-badge {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tut-page {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.9fr) 1.1fr;
+  height: 100%;
+  min-height: 0;
+}
+
+.tut-left {
+  overflow: auto;
+  padding: 14px 26px 24px;
+  border-right: 1px solid var(--border);
+}
+
+.tut-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tut-title {
+  margin: 14px 0 6px;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.tut-desc {
+  margin: 0 0 14px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.tut-try {
+  margin-bottom: 16px;
+}
+
+.tut-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tut-step {
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.tut-step.open {
+  border-color: var(--border);
+  background: var(--panel-2);
+}
+
+.tut-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tut-step.open .tut-step-head {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tut-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  color: #fff;
+}
+
+.tut-step.done .tut-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.tut-step-body {
+  padding: 0 12px 12px 36px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tut-step-body p {
+  margin: 0 0 8px;
+}
+
+.tut-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.tut-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.tut-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tut-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 26px;
+  background: var(--panel-2);
+}
+
+.tut-media {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.tut-media-caption {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Entry in the Help dialog. */
+.tut-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tut-entry:hover {
+  border-color: var(--accent);
+}
+
+.tut-entry svg {
+  color: var(--accent);
+}
+
+.tut-entry > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.tut-entry > span > span {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* Guide card on the diagram while doing a tutorial. */
+.tut-coach {
+  position: fixed;
+  right: 18px;
+  bottom: 40px;
+  z-index: 40;
+  width: 330px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  animation: pop 0.14s ease-out;
+}
+
+.tut-coach-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 8px 12px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.tut-coach-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tut-coach-count {
+  color: var(--text-3);
+}
+
+.tut-coach > .tut-progress {
+  border-radius: 0;
+}
+
+.tut-coach-body {
+  padding: 12px 14px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tut-coach-body p {
+  margin: 4px 0 8px;
+  color: var(--text-2);
+}
+
+.tut-coach-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tut-coach-title.ok,
+.tut-coach-title svg {
+  color: var(--accent);
+}
+
+.tut-coach-hint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.tut-coach-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Small step pictures are scaled up to the frame. */
+.tut-media .template-render,
+.tut-media .template-render-svg {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* PlantUML writes a fixed width/height into the svg's style attribute. */
+.tut-media .template-render-svg svg {
+  width: min(100%, 380px) !important;
+  height: auto !important;
+  max-height: 100%;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { commit, isEmptyDiagram, paletteTypeFor, START_CHOICES, startDiagram } from "../lib/actions";
+import { commit, commitAndLabel, isEmptyDiagram, paletteTypeFor, START_CHOICES, startDiagram } from "../lib/actions";
 import { updateNote } from "../lib/plantuml/notes";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
+import { makePlaceSpec } from "./placeInteractions";
 import { buildDiagramMenu } from "./diagramMenu";
 import { revealLine } from "../lib/editorBridge";
 import { deleteMany } from "../lib/plantuml/batch";
-import { addRelation, moveMemberTo, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
+import { addRelation, directionOf, moveMemberTo, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
 import type { ClassModel, Package } from "../lib/plantuml/classModel";
 import { entityPackage, isWithin, moveToPackage, packageAt, renamePackage } from "../lib/plantuml/packageEdits";
 import { boxAt, updateBox } from "../lib/plantuml/boxEdits";
@@ -351,17 +352,27 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
       const entityOf = (s: Selection | null) => (s && (s.type === "entity" || s.type === "member") ? s.id : null);
       return {
         accepts: (s: Selection) => entityOf(s) !== null,
-        onConnect: (a, b) => {
+        onConnect: (a, b, start, end) => {
           const from = entityOf(a);
           const to = entityOf(b);
-          if (from && to) commit(addRelation(cm, from, to, tool.relation));
-          // Started from the context menu: a one-shot connection.
-          if (tool.from) setTool({ kind: "select" });
+          // Drawn to the right: the target is placed to the right, and so on.
+          if (from && to) commitAndLabel(addRelation(cm, from, to, tool.relation, directionOf(end.x - start.x, end.y - start.y)));
+          // One drawing, then back to selecting (unless the tool was locked with a double-click).
+          if (!tool.sticky) setTool({ kind: "select" });
         },
       };
     }
     // Sequence: the message is inserted at the height where it was drawn.
-    if (tool.kind === "message" && model?.type === "sequence") return sequenceConnect(model as SequenceModel, info.lines, tool.arrow);
+    if (tool.kind === "message" && model?.type === "sequence") {
+      const spec = sequenceConnect(model as SequenceModel, info.lines, tool.arrow);
+      return {
+        ...spec,
+        onConnect: (...args) => {
+          spec.onConnect(...args);
+          if (!tool.sticky) setTool({ kind: "select" });
+        },
+      };
+    }
     return null;
   }, [visual, tool, model, info.lines, setTool]);
   const connectSeed = useMemo((): Selection | null => (tool.kind === "relation" && tool.from ? { type: "entity", id: tool.from } : null), [tool]);
@@ -369,9 +380,10 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   const drag = useMemo(() => (visual && tool.kind === "select" ? makeDragSpec(info) : null), [visual, tool, info]);
   const handles = useMemo(() => {
     if (!visual || tool.kind !== "select" || !model) return null;
-    return model.type === "sequence" ? sequenceHandles(model as SequenceModel) : classHandles(model as ClassModel);
-  }, [visual, tool, model]);
-  const handleOwnerTypes: Selection["type"][] = ["message", "relation", "entity", "member"];
+    return model.type === "sequence" ? sequenceHandles(model as SequenceModel, info.lines) : classHandles(model as ClassModel);
+  }, [visual, tool, model, info.lines]);
+  const place = useMemo(() => (visual ? makePlaceSpec(info, paletteTypeFor(info, paletteChoice)) : null), [visual, info, paletteChoice]);
+  const handleOwnerTypes: Selection["type"][] = ["message", "relation", "entity", "member", "participant"];
 
   // Keyboard shortcuts for the visual editor.
   const infoRef = useRef(info);
@@ -407,6 +419,29 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   }, [visual, setTool, select, setMulti, openInline]);
 
   useEffect(() => setInline(null), [mode]);
+
+  // A line was just drawn: once it is on the diagram (rendered and selected), edit its label.
+  const pendingLabel = useApp((s) => s.pendingLabel);
+  useEffect(() => {
+    if (!pendingLabel) return;
+    if (!visual) return useApp.getState().setPendingLabel(null);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const app = useApp.getState();
+      const el = document.querySelector(".preview-paper .tr-selected");
+      const canvas = document.querySelector(".preview-canvas") as HTMLElement | null;
+      const ready = !app.render.pending && app.selection && selKey(app.selection) === selKey(pendingLabel) && inlineValue(info, pendingLabel) !== null;
+      if (ready && el && canvas) {
+        clearInterval(timer);
+        app.setPendingLabel(null);
+        openInline(pendingLabel, el, canvas);
+      } else if (++tries > 40) {
+        clearInterval(timer);
+        app.setPendingLabel(null);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [pendingLabel, visual, info, openInline]);
 
   /** Opens the inline editor on whatever element is drawn for `sel`. */
   const renameSel = useCallback(
@@ -448,13 +483,11 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   ) : null;
 
   let hint: string | null = null;
-  if (visual && connect) {
+  if (visual && connect && tool.kind !== "select") {
     hint =
-      tool.kind === "relation"
-        ? tool.from
-          ? t("hint.relationTo")
-          : t("hint.relation")
-        : t("hint.message");
+      tool.kind === "relation" && tool.from
+        ? t("hint.relationTo")
+        : t("hint.compose", { what: t(tool.kind === "relation" ? "hint.relation" : "hint.message"), how: t(tool.sticky ? "hint.sticky" : "hint.once") });
   }
 
   return (
@@ -478,6 +511,7 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         connect={connect}
         connectSeed={connectSeed}
         drag={drag}
+        place={place}
         handles={handles}
         handleFallback={selection && handleOwnerTypes.includes(selection.type) && multi.length <= 1 ? selection : null}
         bandHitTypes={model?.type === "sequence" ? ["message", "participant"] : model ? ["package"] : undefined}
@@ -499,6 +533,17 @@ function InlineEditor({ edit, onDone }: { edit: InlineEdit; onDone: (v: string |
     done.current = true;
     onDone(v);
   };
+  // Pressing anywhere else (e.g. grabbing a handle) confirms and closes the editor, so it never covers the diagram.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".inline-editor")) finish(valueRef.current);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const multiline = edit.sel.type === "note";
   const width = Math.max(multiline ? 220 : 160, edit.rect.w + 24);
   const common = {

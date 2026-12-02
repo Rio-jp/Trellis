@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   FolderOpen,
+  GraduationCap,
   Keyboard,
   Languages,
   Minus,
@@ -422,6 +423,13 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
 
         {tab === "basics" && (
           <>
+            <button type="button" className="tut-entry" onClick={() => useApp.getState().openTutorials(null)}>
+              <GraduationCap size={18} />
+              <span>
+                <b>{t("tutorial.title")}</b>
+                <span>{t("tutorial.entry")}</span>
+              </span>
+            </button>
             <p className="help-intro">
               {t("help.intro").split("{trellis}").map((part, i) => (
                 <span key={i}>

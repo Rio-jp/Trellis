@@ -10,6 +10,7 @@ import { renderBlock } from "../lib/renderService";
 import { useApp } from "../store";
 import { useLang, useT } from "../lib/i18n";
 import { HelpDialog, SettingsDialog } from "./SettingsDialog";
+import { TutorialsDialog } from "./Tutorials";
 
 export function Modal(props: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; className?: string; bodyClassName?: string }) {
   const t = useT();
@@ -39,10 +40,11 @@ export function Dialogs() {
   if (dialog === "new") return <NewDialog onClose={close} />;
   if (dialog === "settings") return <SettingsDialog onClose={close} />;
   if (dialog === "help") return <HelpDialog onClose={close} />;
+  if (dialog === "tutorials") return <TutorialsDialog onClose={close} />;
   return null;
 }
 
-function TemplatePreview({ source }: { source: string }) {
+export function TemplatePreview({ source }: { source: string }) {
   const t = useT();
   const layout = useApp((s) => s.settings.layout);
   const ref = useRef<HTMLDivElement>(null);

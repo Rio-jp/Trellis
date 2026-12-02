@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor } from "./components/CodeEditor";
 import { DiagramView } from "./components/DiagramView";
 import { Dialogs } from "./components/Dialogs";
+import { TutorialCoach } from "./components/Tutorials";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { checkForUpdates } from "./lib/updater";
 import { Inspector } from "./components/Inspector";
@@ -39,6 +40,16 @@ function useThemeClass() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+}
+
+/** On the very first launch, show the tutorials once (not when the URL picks a mode, e.g. in tests). */
+function useTutorialIntro() {
+  useEffect(() => {
+    const app = useApp.getState();
+    if (app.settings.tutorialIntroShown || new URLSearchParams(window.location.search).has("mode")) return;
+    app.updateSettings({ tutorialIntroShown: true });
+    app.openTutorials(null);
+  }, []);
 }
 
 function useGlobalShortcuts() {
@@ -211,6 +222,7 @@ export default function App() {
     [detected, paletteType],
   );
   useActiveBlockFollowsCursor(info.blocks);
+  useTutorialIntro();
 
   const mode = useApp((s) => s.mode);
   const stylePanelOpen = useApp((s) => s.stylePanelOpen);
@@ -279,6 +291,7 @@ export default function App() {
         )}
       </main>
       <StatusBar />
+      <TutorialCoach info={info} />
       <Dialogs />
       <UpdateDialog />
       <Toasts />

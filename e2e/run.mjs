@@ -155,6 +155,9 @@ const member = await entityCenter("会員");
 await drag(connectHandles.sort((p, q) => q.x - p.x)[0], member);
 await waitRender();
 check("dragging a connection point draws a relation", /^書籍 \S+ 会員$/m.test(await text()));
+check("drawn from the right ●, the target is placed to the right", /^書籍 -right- 会員$/m.test(await text()));
+// The label editor opened on the new line; leave it as is.
+if (await page.$("input.inline-editor")) await page.keyboard.press("Escape");
 await page.mouse.move(5, 300); // off the target class, so the selection's handles show
 await new Promise((r) => setTimeout(r, 150));
 const endHandles = await page.$$eval(".grab-handle.end", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { title: e.title, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
@@ -164,7 +167,7 @@ const magazine = await entityCenter("雑誌");
 if (toEnd) await drag(toEnd, magazine);
 await waitRender();
 const reattached = await text();
-check("dragging the ● end re-attaches the relation", /^書籍 \S+ 雑誌$/m.test(reattached) && !/^書籍 \S+ 会員$/m.test(reattached));
+check("dragging the ● end re-attaches the relation", /^書籍 \S+ 雑誌$/m.test(reattached) && !/^書籍 \S+ 会員$/m.test(reattached), reattached.split("\n").filter((l) => l.startsWith("書籍")).join(" | ") + ` handles=${JSON.stringify(endHandles)}`);
 await page.keyboard.down("Control");
 await page.keyboard.press("z");
 await page.keyboard.press("z");
@@ -641,7 +644,7 @@ await new Promise((r) => setTimeout(r, 100));
 const sysHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
 if (sysHandles.length && dbServer) await drag(sysHandles[0], dbServer);
 await waitRender();
-check("dragging a connection point draws an arrow", /^ノード --> DB$/m.test(await text()) && (await noError()));
+check("dragging a connection point draws an arrow", /^ノード -(right|left|up|down)-> DB$/m.test(await text()) && (await noError()));
 
 // Select the frame and make its border dashed from the inspector.
 const dev = await centerOf(".preview-paper g.cluster text", "データセンター");
@@ -655,6 +658,169 @@ await styleSelect.select("dashed");
 await waitRender();
 check("frame border can be made dashed (background kept)", /^rectangle "データセンター" as DC #DAE8FC;line:6C8EBF;line\.dashed \{$/m.test(await text()) && (await noError()));
 await shot("15-system-config");
+
+// ------------------------------------------------------- intuitive editing
+const paletteCenter = (label) =>
+  page.$$eval(
+    ".palette-item",
+    (els, l) => {
+      const el = els.find((x) => x.querySelector(".palette-label")?.textContent === l);
+      if (!el) return null;
+      el.scrollIntoView({ block: "nearest" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+    label,
+  );
+const toolState = () => state(() => window.__trellis.useApp.getState().tool);
+const openSample = async (label) => {
+  await page.click(".tab-new");
+  await page.waitForSelector(".template-card");
+  const idx = await page.$$eval(".template-card", (els, l) => els.findIndex((e) => e.querySelector(".template-label")?.textContent === l), label);
+  await (await page.$$(".template-card"))[idx].click({ count: 2 });
+  await waitRender();
+};
+
+// A relation tool picked with one click draws once, then selection is back.
+await openSample("クラス図");
+let pc = await paletteCenter("単方向関連");
+await page.mouse.click(pc.x, pc.y);
+await drag(await entityCenter("書籍"), await entityCenter("会員"));
+await waitRender();
+check("one click on a tool draws one relation", /^書籍 -(right|left|up|down)-> 会員$/m.test(await text()) && (await toolState()).kind === "select");
+// The label editor opens right after drawing: type and press Enter.
+const labelEditor = await page.waitForSelector("input.inline-editor", { timeout: 3000 }).catch(() => null);
+check("the label editor opens right after drawing a line", !!labelEditor);
+if (labelEditor) {
+  await page.keyboard.type("所蔵");
+  await page.keyboard.press("Enter");
+  await waitRender();
+}
+check("typing the label right away writes it", /^書籍 -(right|left|up|down)-> 会員 : 所蔵$/m.test(await text()));
+const dirSelect = await page.evaluateHandle(() =>
+  [...document.querySelectorAll(".inspector .field")].find((f) => f.querySelector(".field-label")?.textContent?.startsWith("向き"))?.querySelector("select"),
+);
+await dirSelect.select("down");
+await waitRender();
+check("the direction can be changed from the panel", /^書籍 -down-> 会員 : 所蔵$/m.test(await text()) && (await noError()));
+// Double-click keeps it for several drawings until Esc.
+pc = await paletteCenter("依存");
+await page.mouse.click(pc.x, pc.y, { count: 2 });
+const lockShown = !!(await page.$(".palette-item.active .palette-lock"));
+await drag(await entityCenter("雑誌"), await entityCenter("会員"));
+await waitRender();
+await drag(await entityCenter("資料"), await entityCenter("会員"));
+await waitRender();
+const sticky = await toolState();
+check("double-click on a tool keeps it (lock shown) for several relations", lockShown && /^雑誌 \.\w+\.> 会員$/m.test(await text()) && /^資料 \.\w+\.> 会員$/m.test(await text()) && sticky.kind === "relation" && sticky.sticky === true);
+// The first Esc closes the label editor of the last line, the next one ends the tool.
+if (await page.$("input.inline-editor")) await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+check("Esc ends the locked tool", (await toolState()).kind === "select");
+
+// Sequence: draw a message from a participant without picking a tool.
+await openSample("シーケンス図");
+const seqUser = await headOf("利用者");
+await page.mouse.move(seqUser.x, seqUser.y);
+await new Promise((r) => setTimeout(r, 120));
+const seqHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+check("hovering a participant shows connection points", seqHandles.length >= 2, `${seqHandles.length}`);
+const seqDb = await headOf("DB");
+const seqLast = await centerOf(".preview-paper g.message", "エラー表示");
+await drag(seqHandles.sort((a, b) => b.x - a.x)[0], { x: seqDb.x, y: seqLast.y + 30 }, 16);
+await waitRender();
+const seqDrawn = await text();
+check("dragging from a participant adds a message where it is dropped", /エラー表示\n(\s*end\n)?(deactivate Web\n)?\s*利用者 -> DB : メッセージ/.test(seqDrawn) && (await noError()), seqDrawn.split("\n").slice(-6).join(" | "));
+await page.waitForSelector("input.inline-editor", { timeout: 3000 }).catch(() => null);
+await page.keyboard.type("認証");
+await page.keyboard.press("Enter");
+await waitRender();
+check("a drawn message gets its label typed right away", /^\s*利用者 -> DB : 認証$/m.test(await text()));
+
+// Drag a participant from the palette between two others.
+const webHead = await headOf("Webアプリ");
+await drag(await paletteCenter("参加者"), { x: (seqUser.x + webHead.x) / 2, y: webHead.y }, 16);
+await waitRender();
+const placed = await text();
+check(
+  "dropping a participant from the palette inserts it at that position",
+  placed.indexOf("actor 利用者") < placed.indexOf("participant 参加者") && placed.indexOf("participant 参加者") < placed.indexOf('participant "Webアプリ" as Web') && (await noError()),
+);
+check("the dropped participant is selected", (await state(() => window.__trellis.useApp.getState().selection?.id)) === "参加者");
+
+// Drop a loop on a message: it wraps that message.
+const queryMsg = await centerOf(".preview-paper g.message", "会員を検索");
+await drag(await paletteCenter("繰り返し loop"), queryMsg, 16);
+await waitRender();
+const looped = await text();
+check("dropping a loop on a message wraps it", /\nloop .+\n\s+Web -> DB : 会員を検索\n\s*end\n/.test(looped) && (await noError()), looped.replace(/\n/g, " | "));
+
+// Configuration diagram: drop a database into a frame.
+await openSample("システム構成図");
+await drag(await paletteCenter("データベース"), await centerOf(".preview-paper g.cluster text", "データセンター"), 16);
+await waitRender();
+check("dropping an element from the palette onto a frame adds it inside", /rectangle "データセンター" as DC [^\n]*\{[\s\S]*\n {2}database データベース\n\}/.test(await text()) && (await noError()));
+
+// The app starts in the mode used last time.
+await page.keyboard.press("Escape");
+await page.evaluate(() => document.querySelector(".preview-scroll").focus());
+await page.keyboard.down("Control");
+await page.keyboard.press("1");
+await page.keyboard.up("Control");
+await page.goto(URL.replace(/([?&])mode=[^&]*&?/, "$1"), { waitUntil: "networkidle0" });
+check("starts in the mode used last time", (await state(() => window.__trellis.useApp.getState().mode)) === "preview");
+check("the very first launch shows the tutorials", !!(await page.$(".tutorial-modal .tut-card")));
+await page.keyboard.press("Escape");
+await page.evaluate(() => window.__trellis.useApp.getState().setMode("visual"));
+
+// ------------------------------------------------------------------ tutorials
+await page.keyboard.press("F1");
+await page.waitForSelector(".tut-entry");
+await page.click(".tut-entry");
+await page.waitForSelector(".tut-card");
+const tutCards = await page.$$eval(".tut-card .tut-card-title", (els) => els.map((e) => e.textContent));
+check("Help opens the tutorial list (one per diagram type)", tutCards.length === 4, tutCards.join(", "));
+// Every step of every tutorial shows its picture.
+const badMedia = [];
+for (let c = 0; c < tutCards.length; c++) {
+  await (await page.$$(".tut-card"))[c].click();
+  await page.waitForSelector(".tut-step-head");
+  const n = (await page.$$(".tut-step-head")).length;
+  for (let i = 0; i < n; i++) {
+    await (await page.$$(".tut-step-head"))[i].click();
+    const ok = await page
+      .waitForFunction(() => document.querySelector(".tut-media .template-render-svg svg") && !document.querySelector(".tut-media .template-render-msg"), { timeout: 8000 })
+      .then(() => true, () => false);
+    if (!ok) badMedia.push(`${tutCards[c]} #${i + 1}`);
+  }
+  await page.click(".tut-back");
+  await page.waitForSelector(".tut-card");
+}
+check("every tutorial step shows its picture", badMedia.length === 0, badMedia.join(", "));
+
+// Try the class tutorial: adding a class ticks the first step off.
+await (await page.$$(".tut-card"))[1].click();
+await page.waitForSelector(".tut-try");
+await page.click(".tut-try");
+await page.waitForSelector(".tut-coach");
+await waitRender();
+check("Try it opens the sample with the guide card", (await state(() => window.__trellis.useApp.getState().mode)) === "visual" && (await state(() => document.querySelector(".tut-coach-title")?.textContent ?? "")).includes("クラスを追加"));
+pc = await paletteCenter("クラス");
+await page.mouse.click(pc.x, pc.y);
+await page.keyboard.press("Escape");
+await page.waitForFunction(() => (window.__trellis.useApp.getState().settings.tutorialProgress.class ?? []).includes(0), { timeout: 5000 }).catch(() => null);
+await page.waitForFunction(() => document.querySelector(".tut-coach-count")?.textContent?.startsWith("2"), { timeout: 5000 }).catch(() => null);
+await shot("16-tutorial-coach");
+check("doing the step on the diagram ticks it off and moves on", (await state(() => document.querySelector(".tut-coach-count")?.textContent ?? "")).startsWith("2 /"));
+// Back to the list: progress is shown, and the tutorial can be started over.
+await page.click(".tut-coach-head .icon-btn");
+await page.waitForSelector(".tut-page");
+check("the tutorial page shows the finished step", (await page.$$(".tut-step.done")).length === 1);
+await shot("17-tutorial-page");
+const resetIdx = await page.$$eval(".tut-link", (els) => els.findIndex((e) => e.textContent?.includes("最初からやり直す")));
+await (await page.$$(".tut-link"))[resetIdx].click();
+check("Start over clears the progress", (await page.$$(".tut-step.done")).length === 0);
+await page.keyboard.press("Escape");
 
 // ------------------------------------------------------------------ updates (dev preview: ?update=mock)
 const updateUrl = `${URL}${URL.includes("?") ? "&" : "?"}update=mock`;

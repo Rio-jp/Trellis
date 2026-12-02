@@ -148,6 +148,50 @@ export function defaultArrow(type: RelationType): string {
   return arrowFor(type);
 }
 
+// ---------------------------------------------------------------- direction
+
+/**
+ * Where the `to` end is placed relative to `from` (`A -right-> B`: B to the right of A).
+ * "" lets PlantUML lay it out.
+ */
+export type Direction = "" | "up" | "down" | "left" | "right";
+export const DIRECTIONS: Direction[] = ["", "right", "down", "left", "up"];
+
+const DIRECTION_WORDS: Record<string, Direction> = { up: "up", u: "up", down: "down", do: "down", d: "down", left: "left", le: "left", l: "left", right: "right", ri: "right", r: "right" };
+
+export function arrowDirection(arrow: string): Direction {
+  const { body } = splitArrow(arrow);
+  const word = /[a-z]+/i.exec(body.replace(/\[[^\]]*\]/g, ""))?.[0]?.toLowerCase() ?? "";
+  return DIRECTION_WORDS[word] ?? "";
+}
+
+/** Writes the direction into the arrow, keeping its heads, line style and color (`-[#green]right->`). */
+export function setArrowDirection(arrow: string, dir: Direction): string {
+  const { left, body, right } = splitArrow(arrow);
+  const bracket = /\[[^\]]*\]/.exec(body)?.[0] ?? "";
+  const ch = body.replace(/\[[^\]]*\]/g, "").includes(".") ? "." : "-";
+  return `${left}${ch}${bracket}${dir}${ch}${right}`;
+}
+
+/** Same placement seen from the other end (used when a relation is reversed). */
+export function oppositeDirection(dir: Direction): Direction {
+  return dir === "up" ? "down" : dir === "down" ? "up" : dir === "left" ? "right" : dir === "right" ? "left" : "";
+}
+
+/** Direction of a drag from one point to another (the dominant axis). */
+export function directionOf(dx: number, dy: number): Direction {
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return "";
+  return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+}
+
+export const DIRECTION_LABELS: Readonly<Record<Direction, string>> = localized({
+  "": "direction.auto",
+  up: "direction.up",
+  down: "direction.down",
+  left: "direction.left",
+  right: "direction.right",
+});
+
 export function setArrowColor(arrow: string, color: string): string {
   const { left, body, right } = splitArrow(arrow);
   const plain = body.replace(/\[[^\]]*\]/g, "");
@@ -185,11 +229,17 @@ export function setRelationType(rel: Relation, type: RelationType): EditResult {
 }
 
 export function reverseRelation(rel: Relation): EditResult {
-  return updateRelation(rel, { from: rel.to, to: rel.from, fromCard: rel.toCard, toCard: rel.fromCard });
+  // The classes stay where they are: the direction flips with the ends.
+  const dir = arrowDirection(rel.arrow);
+  const arrow = dir ? setArrowDirection(rel.arrow, oppositeDirection(dir)) : rel.arrow;
+  return updateRelation(rel, { from: rel.to, to: rel.from, fromCard: rel.toCard, toCard: rel.fromCard, arrow });
 }
 
-export function addRelation(model: ClassModel, from: string, to: string, type: RelationType): EditResult {
-  const line = formatRelation({ from, to, arrow: defaultArrow(type), fromCard: "", toCard: "", label: "", indent: "" });
+/** `dir`: where `to` is placed relative to `from` (from the direction it was drawn in). */
+export function addRelation(model: ClassModel, from: string, to: string, type: RelationType, dir: Direction = ""): EditResult {
+  const base = defaultArrow(type);
+  const arrow = dir ? setArrowDirection(base, dir) : base;
+  const line = formatRelation({ from, to, arrow, fromCard: "", toCard: "", label: "", indent: "" });
   return {
     edits: [{ kind: "insert", before: model.insertLine, lines: [line] }],
     select: { type: "relation", line: model.insertLine },

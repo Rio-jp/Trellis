@@ -2,10 +2,12 @@
  * Sequence-diagram canvas interactions:
  *  - drawing a message inserts it at the height where it was drawn,
  *  - moving a message previews it as a provisional arrow between its participants,
- *  - the ends of a message carry ● handles that re-attach it to another participant.
+ *  - the ends of a message carry ● handles that re-attach it to another participant,
+ *  - a participant shows connection points: drag one to another lifeline to add a
+ *    message at the height where it is dropped (no palette tool needed).
  */
 import { t } from "../lib/i18n";
-import { commit } from "../lib/actions";
+import { commit, commitAndLabel } from "../lib/actions";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import { addMessageAt, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
 import type { Message, SequenceModel } from "../lib/plantuml/sequenceModel";
@@ -115,7 +117,7 @@ export function sequenceConnect(model: SequenceModel, lines: string[], arrow: st
         arrowYs(ctx, model.messages).map((x) => x.y),
         start.y,
       );
-      commit(addMessageAt(model, from.id, target.id, arrow, slot, lines));
+      commitAndLabel(addMessageAt(model, from.id, target.id, arrow, slot, lines));
     },
   };
 }
@@ -150,12 +152,34 @@ export function sequenceMessageDrag(model: SequenceModel, lines: string[]): Pick
   };
 }
 
-/** ● handles on both ends of a message: drag sideways to re-attach. */
-export function sequenceHandles(model: SequenceModel): HandleSpec {
+/** ● handles on both ends of a message (drag sideways to re-attach) and connection points on participants. */
+export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSpec {
   const special = (id: string) => id === "[" || id === "]" || id === "?";
   const find = (s: Selection) => (s.type === "message" ? model.messages.find((x) => x.line === s.line && x.kind === "message") : undefined);
+  const participantOf = (s: Selection) => (s.type === "participant" ? model.participants.find((p) => p.id === s.id) : undefined);
+  /** New message from `from`, dropped at p: to the nearest lifeline, at the height of the drop. */
+  const newMessage = (from: string, p: { x: number; y: number }, ctx: PreviewCtx) => {
+    const x1 = lifelineX(ctx, from);
+    const target = nearestParticipant(ctx, model, p.x);
+    if (x1 === null || !target) return null;
+    // Above the first arrow / below the last one the message still lands in a valid slot.
+    const ys = arrowYs(ctx, model.messages).map((x) => x.y);
+    return { x1, target, y: p.y, slot: slotFromY(ys, p.y) };
+  };
   return {
     handlesFor: (s, ctx): Handle[] => {
+      const part = participantOf(s);
+      if (part) {
+        // A connection point on both sides of the head and the foot of the lifeline.
+        const title = t("handle.newMessage");
+        return ctx
+          .rectsOf(`participant:${part.id}`)
+          .filter((r) => r.h < 120)
+          .flatMap((r, i) => [
+            { id: `new:r${i}`, x: r.x + r.w, y: r.y + r.h / 2, title, variant: "connect" as const },
+            { id: `new:l${i}`, x: r.x, y: r.y + r.h / 2, title, variant: "connect" as const },
+          ]);
+      }
       const m = find(s);
       if (!m || special(m.from) || special(m.to)) return [];
       const g = arrowGeom(ctx, m);
@@ -166,6 +190,11 @@ export function sequenceHandles(model: SequenceModel): HandleSpec {
       ];
     },
     preview: (s, handle, p, ctx) => {
+      const part = participantOf(s);
+      if (part) {
+        const n = newMessage(part.id, p, ctx);
+        return n ? provisional(model, part.id, n.target.id, n.x1, n.target.x, n.y, "->", "") : null;
+      }
       const m = find(s);
       const g = m && arrowGeom(ctx, m);
       const target = nearestParticipant(ctx, model, p.x);
@@ -177,6 +206,12 @@ export function sequenceHandles(model: SequenceModel): HandleSpec {
       return provisional(model, from, to, fromX, toX, g.self ? g.y1 : g.y1, m.arrow, `${displayOf(model, from)} → ${displayOf(model, to)}`);
     },
     drop: (s, handle, p, ctx) => {
+      const part = participantOf(s);
+      if (part) {
+        const n = newMessage(part.id, p, ctx);
+        if (n) commitAndLabel(addMessageAt(model, part.id, n.target.id, "->", n.slot, lines));
+        return;
+      }
       const m = find(s);
       const target = nearestParticipant(ctx, model, p.x);
       if (!m || !target) return;

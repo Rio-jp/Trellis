@@ -7,7 +7,12 @@ import { colorMany } from "../lib/plantuml/batch";
 import {
   addEntity,
   addMember,
+  arrowDirection,
   defaultRelation,
+  DIRECTION_LABELS,
+  DIRECTIONS,
+  setArrowDirection,
+  updateRelation,
   DEPLOY_KINDS,
   deployBaseName,
   relationLabel,
@@ -188,6 +193,10 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         item(t("menu.reverse"), () => commit(reverseRelation(r)), { icon: <ArrowLeftRight size={14} /> }),
         { kind: "header", label: t("menu.kind") },
         ...relationTypesFor(model.type).map((t) => item(relationLabel(model.type, t), () => commit(setRelationType(r, t)), { checked: t === current })),
+        { kind: "header", label: t("menu.direction") },
+        ...DIRECTIONS.map((d) =>
+          item(DIRECTION_LABELS[d], () => commit(updateRelation(r, { arrow: setArrowDirection(r.arrow, d) })), { checked: d === arrowDirection(r.arrow) }),
+        ),
         { kind: "swatches", label: t("menu.lineColor"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
         ...showInCode(sel),

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { blurEditor } from "../lib/editorBridge";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import { hitTest, sanitizeSvg, selectionKey, type HitMap } from "../lib/plantuml/svgMap";
-import { useApp } from "../store";
+import { useApp, type PlaceItem } from "../store";
 
 export interface Hit {
   el: Element;
@@ -60,6 +60,12 @@ export interface ConnectSpec {
   onConnect: (from: Selection, to: Selection | null, start: { x: number; y: number }, end: { x: number; y: number }, ctx: PreviewCtx) => void;
 }
 
+/** A palette part dragged onto the diagram: where it would land, and adding it there. */
+export interface PlaceSpec {
+  preview: (item: PlaceItem, p: { x: number; y: number }, ctx: PreviewCtx) => DropIndicator | null;
+  drop: (item: PlaceItem, p: { x: number; y: number }, ctx: PreviewCtx) => void;
+}
+
 export interface DragSpec {
   canDrag: (sel: Selection) => boolean;
   /** Computes where the item would land; null means "no valid drop here". */
@@ -85,6 +91,8 @@ interface Props {
   /** Item whose handles stay visible while not hovered (the selection). */
   handleFallback?: Selection | null;
   drag?: DragSpec | null;
+  /** Palette parts dropped on the diagram (the part being dragged is `placing` in the store). */
+  place?: PlaceSpec | null;
   /** Selection types that can be hit anywhere inside their bounding box. */
   bandHitTypes?: Selection["type"][];
   overlay?: ReactNode;
@@ -205,6 +213,46 @@ export function Preview(props: Props) {
     setHandleList(props.handles.handlesFor(owner, ctxFor(null)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerKey, mapVersion, zoom, props.handles]);
+
+  // A part dragged from the palette: the pointer is captured by the palette, so follow it on the window.
+  const placing = useApp((s) => s.placing);
+  useEffect(() => {
+    const place = props.place;
+    if (!placing || !place) return;
+    const over = (e: PointerEvent) => {
+      const r = scrollRef.current?.getBoundingClientRect();
+      return !!r && !!mapRef.current && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    };
+    const at = (e: PointerEvent) => ({ p: toCanvas(e.clientX, e.clientY), ctx: ctxFor(hitAt(document.elementFromPoint(e.clientX, e.clientY), e)) });
+    const move = (e: PointerEvent) => {
+      if (!over(e)) {
+        setGhost(null);
+        return setIndicator(null);
+      }
+      const { p, ctx } = at(e);
+      setIndicator(place.preview(placing, p, ctx));
+      // On the diagram the ghost also says where the part will go.
+      setGhost({ x: p.x, y: p.y, text: `+ ${placing.label}` });
+    };
+    const up = (e: PointerEvent) => {
+      if (over(e)) {
+        const { p, ctx } = at(e);
+        place.drop(placing, p, ctx);
+      }
+      setIndicator(null);
+      setGhost(null);
+      useApp.getState().setPlacing(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setIndicator(null);
+      setGhost(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placing, props.place]);
 
   const startHandle = (h: Handle) => (e: React.PointerEvent) => {
     const owner = handleOwner ?? props.handleFallback;

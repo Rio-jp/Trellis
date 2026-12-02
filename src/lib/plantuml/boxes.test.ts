@@ -6,7 +6,7 @@ import { findBlocks } from "./blocks";
 import { deleteMany } from "./batch";
 import { addBox, addParticipantToBox, boxAt, boxMembers, moveToBox, unwrapBox, updateBox, wrapInBox } from "./boxEdits";
 import { applyLineEditsToText, type EditResult } from "./lineEdits";
-import { moveParticipant, moveParticipantTo } from "./sequenceEdits";
+import { addParticipantAt, fragmentSkeleton, moveParticipant, moveParticipantTo } from "./sequenceEdits";
 import { boxOf, parseSequenceModel } from "./sequenceModel";
 import { buildHitMap, sanitizeSvg } from "./svgMap";
 
@@ -94,5 +94,35 @@ describe("sequence boxes", () => {
     // Only the title is a click target (the rect spans the whole height).
     const rect = map.byKey.get("package:2")![0];
     expect(map.targets.has(rect)).toBe(false);
+  });
+});
+
+describe("adding a participant where it is dropped", () => {
+  const order = (src: string) => model(src).participants.map((p) => p.id);
+
+  it("goes in at the dropped position, joining the group it lands in", () => {
+    const m = model();
+    // Between 利用者 and the first group member: outside the group.
+    const first = apply(addParticipantAt(m, "participant", "参加者", 1));
+    expect(order(first)).toEqual(["利用者", "参加者", "注文サービス", "Stock", "DB"]);
+    expect(boxOf(model(first), part(model(first), "参加者"))).toBeNull();
+    // Between two members of 業務層: inside it.
+    const inside = apply(addParticipantAt(m, "control", "制御", 2));
+    expect(order(inside)).toEqual(["利用者", "注文サービス", "制御", "Stock", "DB"]);
+    expect(boxOf(model(inside), part(model(inside), "制御"))?.title).toBe("業務層");
+    expect(inside).toContain("  control 制御");
+    // Explicit group (dropped inside the インフラ frame).
+    const infra = apply(addParticipantAt(m, "database", "DB", 5, m.boxes[1]));
+    expect(boxOf(model(infra), part(model(infra), "DB2"))?.title).toBe("インフラ");
+  });
+
+  it("is appended like a click when dropped after the last participant", () => {
+    const m = model();
+    expect(order(apply(addParticipantAt(m, "actor", "アクター", 9)))).toEqual(["利用者", "注文サービス", "Stock", "DB", "アクター"]);
+  });
+
+  it("builds fragment skeletons with two branches for alt / par", () => {
+    expect(fragmentSkeleton("loop", "A", "B")).toHaveLength(3);
+    expect(fragmentSkeleton("alt", "A", "B").filter((l) => l.startsWith("else"))).toHaveLength(1);
   });
 });

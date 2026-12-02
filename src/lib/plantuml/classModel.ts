@@ -112,7 +112,9 @@ function stripGenerics(id: string): string {
 /** Matches an arrow-ish token only (the middle must be at least `--`/`..` or contain a head). */
 function isPlausibleArrow(arrow: string): boolean {
   const body = arrow.replace(/\[[^\]]*\]/g, "");
-  return /[-.]{2}/.test(body) || /[<>|*o#x{}+^]/.test(body.replace(/[-.]/g, ""));
+  // `-right-` (a plain line with a direction) counts as `--`.
+  const line = body.replace(/(up|down|left|right)/gi, "");
+  return /[-.]{2}/.test(line) || /[<>|*o#x{}+^]/.test(body.replace(/[-.]/g, "").replace(/(up|down|left|right)/gi, ""));
 }
 
 /** Keyword written for an element that is only used by relations. */

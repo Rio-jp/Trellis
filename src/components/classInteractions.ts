@@ -3,9 +3,12 @@
  *  - a class shows connection points on its border: drag one onto another class to draw a relation,
  *  - the ends of a relation carry ● handles: drag one onto another class to re-attach it.
  */
-import { commit } from "../lib/actions";
+import { commit, commitAndLabel } from "../lib/actions";
 import { t } from "../lib/i18n";
-import { addRelation, defaultRelation, updateRelation } from "../lib/plantuml/classEdits";
+import { addRelation, defaultRelation, DIRECTION_LABELS, updateRelation, type Direction } from "../lib/plantuml/classEdits";
+
+/** A connection point's side is where the target goes (`new:right` → `-right->`). */
+const SIDE: Record<string, Direction> = { "new:top": "up", "new:right": "right", "new:bottom": "down", "new:left": "left" };
 import type { ClassModel, Relation } from "../lib/plantuml/classModel";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import type { CanvasRect, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
@@ -132,7 +135,15 @@ export function classHandles(model: ClassModel): HandleSpec {
       const { id, point } = landing(p, ctx);
       const target = id && id !== e.id ? id : null;
       const end = target ? point : p;
-      return { kind: "arrow", x1: start.x, y1: start.y, x2: end.x, y2: end.y, label: target ? `${display(e.id)} → ${display(target)}` : undefined };
+      const dir = SIDE[handle] ?? "";
+      return {
+        kind: "arrow",
+        x1: start.x,
+        y1: start.y,
+        x2: end.x,
+        y2: end.y,
+        label: target ? t("handle.placeAt", { name: `${display(e.id)} → ${display(target)}`, dir: DIRECTION_LABELS[dir] }) : undefined,
+      };
     },
     drop: (s, handle, _p, ctx) => {
       const target = entityUnder(ctx);
@@ -144,7 +155,7 @@ export function classHandles(model: ClassModel): HandleSpec {
         return;
       }
       const e = entityOf(s);
-      if (e && target !== e.id) commit(addRelation(model, e.id, target, defaultRelation(model.type)));
+      if (e && target !== e.id) commitAndLabel(addRelation(model, e.id, target, defaultRelation(model.type), SIDE[handle] ?? ""));
     },
   };
 }
