@@ -155,6 +155,9 @@ const member = await entityCenter("会員");
 await drag(connectHandles.sort((p, q) => q.x - p.x)[0], member);
 await waitRender();
 check("dragging a connection point draws a relation", /^書籍 \S+ 会員$/m.test(await text()));
+check("drawn from the right ●, the target is placed to the right", /^書籍 -right- 会員$/m.test(await text()));
+// The label editor opened on the new line; leave it as is.
+if (await page.$("input.inline-editor")) await page.keyboard.press("Escape");
 await page.mouse.move(5, 300); // off the target class, so the selection's handles show
 await new Promise((r) => setTimeout(r, 150));
 const endHandles = await page.$$eval(".grab-handle.end", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { title: e.title, x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
@@ -164,7 +167,7 @@ const magazine = await entityCenter("雑誌");
 if (toEnd) await drag(toEnd, magazine);
 await waitRender();
 const reattached = await text();
-check("dragging the ● end re-attaches the relation", /^書籍 \S+ 雑誌$/m.test(reattached) && !/^書籍 \S+ 会員$/m.test(reattached));
+check("dragging the ● end re-attaches the relation", /^書籍 \S+ 雑誌$/m.test(reattached) && !/^書籍 \S+ 会員$/m.test(reattached), reattached.split("\n").filter((l) => l.startsWith("書籍")).join(" | ") + ` handles=${JSON.stringify(endHandles)}`);
 await page.keyboard.down("Control");
 await page.keyboard.press("z");
 await page.keyboard.press("z");
@@ -211,7 +214,7 @@ await waitRender();
 check("new tab opened", (await state(() => window.__trellis.useApp.getState().docs.length)) === 2);
 await shot("06-sequence");
 
-// Drag participant DB to the first position.
+// Drag participant DB (by its head) to the first position.
 const dbHead = await centerOf(".preview-paper g.participant-head", "DB");
 const userHead = await centerOf(".preview-paper g.participant-head", "利用者");
 await drag(dbHead, { x: userHead.left - 10, y: userHead.y });
@@ -641,20 +644,313 @@ await new Promise((r) => setTimeout(r, 100));
 const sysHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
 if (sysHandles.length && dbServer) await drag(sysHandles[0], dbServer);
 await waitRender();
-check("dragging a connection point draws an arrow", /^ノード --> DB$/m.test(await text()) && (await noError()));
+check("dragging a connection point draws an arrow", /^ノード -(right|left|up|down)-> DB$/m.test(await text()) && (await noError()));
 
 // Select the frame and make its border dashed from the inspector.
 const dev = await centerOf(".preview-paper g.cluster text", "データセンター");
 await page.mouse.click(dev.x, dev.y);
 await new Promise((r) => setTimeout(r, 100));
-const styleSelect = await page.evaluateHandle(() => {
-  const field = [...document.querySelectorAll(".inspector .field")].find((f) => f.querySelector(".field-label")?.textContent?.includes("枠線の種類"));
-  return field?.querySelector("select");
-});
-await styleSelect.select("dashed");
+await page.click('.inspector .choice-grid[aria-label="枠線の種類"] .choice[data-value="dashed"]');
 await waitRender();
 check("frame border can be made dashed (background kept)", /^rectangle "データセンター" as DC #DAE8FC;line:6C8EBF;line\.dashed \{$/m.test(await text()) && (await noError()));
 await shot("15-system-config");
+
+// ------------------------------------------------------- intuitive editing
+const paletteCenter = (label) =>
+  page.$$eval(
+    ".palette-item",
+    (els, l) => {
+      const el = els.find((x) => x.querySelector(".palette-label")?.textContent === l);
+      if (!el) return null;
+      el.scrollIntoView({ block: "nearest" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+    label,
+  );
+const toolState = () => state(() => window.__trellis.useApp.getState().tool);
+const openSample = async (label) => {
+  await page.click(".tab-new");
+  await page.waitForSelector(".template-card");
+  const idx = await page.$$eval(".template-card", (els, l) => els.findIndex((e) => e.querySelector(".template-label")?.textContent === l), label);
+  await (await page.$$(".template-card"))[idx].click({ count: 2 });
+  await waitRender();
+};
+
+// A relation tool picked with one click draws once, then selection is back.
+await openSample("クラス図");
+let pc = await paletteCenter("単方向関連");
+await page.mouse.click(pc.x, pc.y);
+await drag(await entityCenter("書籍"), await entityCenter("会員"));
+await waitRender();
+check("one click on a tool draws one relation", /^書籍 -(right|left|up|down)-> 会員$/m.test(await text()) && (await toolState()).kind === "select");
+// The label editor opens right after drawing: type and press Enter.
+const labelEditor = await page.waitForSelector("input.inline-editor", { timeout: 3000 }).catch(() => null);
+check("the label editor opens right after drawing a line", !!labelEditor);
+if (labelEditor) {
+  await page.keyboard.type("所蔵");
+  await page.keyboard.press("Enter");
+  await waitRender();
+}
+check("typing the label right away writes it", /^書籍 -(right|left|up|down)-> 会員 : 所蔵$/m.test(await text()));
+await page.click('.inspector .direction-pad .pad-btn[data-value="down"]');
+await waitRender();
+check("the direction can be changed from the panel", /^書籍 -down-> 会員 : 所蔵$/m.test(await text()) && (await noError()));
+// Double-click keeps it for several drawings until Esc.
+pc = await paletteCenter("依存");
+await page.mouse.click(pc.x, pc.y, { count: 2 });
+const lockShown = !!(await page.$(".palette-item.active .palette-lock"));
+await drag(await entityCenter("雑誌"), await entityCenter("会員"));
+await waitRender();
+await drag(await entityCenter("資料"), await entityCenter("会員"));
+await waitRender();
+const sticky = await toolState();
+check("double-click on a tool keeps it (lock shown) for several relations", lockShown && /^雑誌 \.\w+\.> 会員$/m.test(await text()) && /^資料 \.\w+\.> 会員$/m.test(await text()) && sticky.kind === "relation" && sticky.sticky === true);
+// The first Esc closes the label editor of the last line, the next one ends the tool.
+if (await page.$("input.inline-editor")) await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+check("Esc ends the locked tool", (await toolState()).kind === "select");
+
+// Copy / paste / duplicate.
+const focusCanvas = () => page.evaluate(() => document.querySelector(".preview-scroll").focus());
+const ctrl = async (key) => {
+  await page.keyboard.down("Control");
+  await page.keyboard.press(key);
+  await page.keyboard.up("Control");
+};
+let ec = await entityCenter("書籍");
+await page.mouse.click(ec.x, ec.y);
+await focusCanvas();
+await ctrl("d");
+await waitRender();
+check(
+  "Ctrl+D duplicates the class with its members (selected)",
+  /^class 書籍2 \{\n {2}\+ISBN : String\n\}$/m.test(await text()) && (await state(() => window.__trellis.useApp.getState().selection?.id)) === "書籍2" && (await noError()),
+);
+ec = await entityCenter("会員");
+await page.mouse.click(ec.x, ec.y);
+await focusCanvas();
+await ctrl("c");
+await page.mouse.click(5, 300);
+await focusCanvas();
+await ctrl("v");
+await waitRender();
+check("Ctrl+C then Ctrl+V pastes a copy", /^class 会員2 \{$/m.test(await text()) && (await noError()));
+
+// Arrow keys: the direction of a relation.
+await page.evaluate(() => {
+  const s = window.__trellis.useApp.getState();
+  const line = window.__trellis.getText().split("\n").findIndex((l) => l.startsWith("会員 "));
+  s.select({ type: "relation", line });
+});
+await focusCanvas();
+await page.keyboard.press("ArrowLeft");
+await waitRender();
+check("an arrow key sets where the target of a relation goes", /^会員 "1" o-left- "0\.\.\*" 資料 : 借りる$/m.test(await text()) && (await noError()));
+
+// Double-click on empty space adds a class there.
+const emptySpot = await page.evaluate(() => {
+  const paper = document.querySelector(".preview-paper svg").getBoundingClientRect();
+  for (let y = paper.top + 40; y < paper.bottom - 10; y += 8)
+    for (let x = paper.left + 10; x < paper.right - 10; x += 8) {
+      const el = document.elementFromPoint(x, y);
+      if (el?.closest(".preview-paper") && !el.closest("g.entity, g.link, g.cluster, text")) return { x, y };
+    }
+  return null;
+});
+const classesBefore = (await text()).match(/^class /gm)?.length ?? 0;
+if (emptySpot) await page.mouse.click(emptySpot.x, emptySpot.y, { count: 2 });
+await waitRender();
+check("double-click on empty space adds a class", ((await text()).match(/^class /gm)?.length ?? 0) === classesBefore + 1 && /^class Class \{$/m.test(await text()));
+await page.keyboard.press("Escape");
+
+// Sequence: draw a message from a participant without picking a tool.
+await openSample("シーケンス図");
+const seqUser = await headOf("利用者");
+const seqDb = await headOf("DB");
+const seqLast = await centerOf(".preview-paper g.message", "エラー表示");
+// Hovering the head shows no point; hovering the dashed lifeline shows one at the pointer's height.
+await page.mouse.move(seqUser.x, seqUser.y);
+await new Promise((r) => setTimeout(r, 120));
+const onHead = (await page.$$(".grab-handle.connect")).length;
+const lifeY = seqLast.y + 30;
+await page.mouse.move(seqUser.x, lifeY);
+await new Promise((r) => setTimeout(r, 120));
+const seqHandles = await page.$$eval(".grab-handle.connect", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+check("the ● appears on the lifeline at the pointer's height (not on the head)", onHead === 0 && seqHandles.length === 1 && Math.abs(seqHandles[0].y - lifeY) < 3, `${onHead} ${JSON.stringify(seqHandles)} y=${lifeY}`);
+if (seqHandles[0]) await drag(seqHandles[0], { x: seqDb.x, y: lifeY }, 16);
+await waitRender();
+const seqDrawn = await text();
+check("dragging from a participant adds a message where it is dropped", /エラー表示\n(\s*end\n)?(deactivate Web\n)?\s*利用者 -> DB : メッセージ/.test(seqDrawn) && (await noError()), seqDrawn.split("\n").slice(-6).join(" | "));
+await page.waitForSelector("input.inline-editor", { timeout: 3000 }).catch(() => null);
+await page.keyboard.type("認証");
+await page.keyboard.press("Enter");
+await waitRender();
+check("a drawn message gets its label typed right away", /^\s*利用者 -> DB : 認証$/m.test(await text()));
+
+// Drag a participant from the palette between two others.
+const webHead = await headOf("Webアプリ");
+await drag(await paletteCenter("参加者"), { x: (seqUser.x + webHead.x) / 2, y: webHead.y }, 16);
+await waitRender();
+const placed = await text();
+check(
+  "dropping a participant from the palette inserts it at that position",
+  placed.indexOf("actor 利用者") < placed.indexOf("participant 参加者") && placed.indexOf("participant 参加者") < placed.indexOf('participant "Webアプリ" as Web') && (await noError()),
+);
+check("the dropped participant is selected", (await state(() => window.__trellis.useApp.getState().selection?.id)) === "参加者");
+
+// Drop a loop on a message: it wraps that message.
+const queryMsg = await centerOf(".preview-paper g.message", "会員を検索");
+await drag(await paletteCenter("繰り返し loop"), queryMsg, 16);
+await waitRender();
+const looped = await text();
+check("dropping a loop on a message wraps it", /\nloop .+\n\s+Web -> DB : 会員を検索\n\s*end\n/.test(looped) && (await noError()), looped.replace(/\n/g, " | "));
+
+// Several selected messages are moved together.
+await page.keyboard.press("Escape");
+const msgAt = (label) => centerOf(".preview-paper g.message", label);
+let mc = await msgAt("トップ画面");
+await page.mouse.click(mc.x, mc.y);
+await page.keyboard.down("Control");
+mc = await msgAt("エラー表示");
+await page.mouse.click(mc.x, mc.y);
+await page.keyboard.up("Control");
+const topMsg = await msgAt("ログイン");
+{
+  // While dragging, the preview already shows both messages moving.
+  const from = await msgAt("トップ画面");
+  const to = { x: topMsg.x, y: topMsg.y - 20 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+  await new Promise((r) => setTimeout(r, 80));
+  const mid = await state(() => ({ arrows: document.querySelectorAll(".rubber-band .drop-arrow").length, dimmed: document.querySelectorAll(".preview-paper g.message.tr-dragging").length }));
+  check("the drag preview shows every selected message moving", mid.arrows === 2 && mid.dimmed === 2, JSON.stringify(mid));
+  await page.mouse.up();
+}
+await waitRender();
+const groupMoved = await text();
+check(
+  "dragging one of several selected messages moves them all",
+  groupMoved.indexOf("トップ画面") < groupMoved.indexOf("ログイン(") && groupMoved.indexOf("エラー表示") < groupMoved.indexOf("ログイン(") && (await noError()),
+  groupMoved.replace(/\n/g, " | "),
+);
+
+// The panel shows the line shapes to pick from (no PlantUML syntax), and the bottom participants can be hidden.
+{
+  await page.keyboard.press("Escape");
+  const m = await msgAt("トップ画面");
+  await page.mouse.click(m.x, m.y);
+  await new Promise((r) => setTimeout(r, 100));
+  const panel = await state(() => ({
+    glyphs: document.querySelectorAll('.inspector .choice-grid[aria-label="矢印"] .choice svg').length,
+    syntax: [...document.querySelectorAll(".inspector .choice-label, .inspector .panel-subtitle")].some((e) => /->|-->/.test(e.textContent ?? "")),
+  }));
+  check("the message arrows are picked by their drawn shape", panel.glyphs === 6 && !panel.syntax, JSON.stringify(panel));
+  await page.click('.inspector .choice-grid[aria-label="矢印"] .choice[data-value="->>"]');
+  await waitRender();
+  await page.click('.inspector .choice-grid[aria-label="実行中の帯"] .choice[data-value="++"]');
+  await waitRender();
+  check("clicking a shape changes the arrow and the activation", /^\s*\S+ ->> \S+ \+\+ : トップ画面/m.test(await text()) && (await noError()));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.__trellis.useApp.getState().select(null));
+  await new Promise((r) => setTimeout(r, 100));
+  const footToggle = await page.$(".inspector .toggle");
+  await footToggle.click();
+  await waitRender();
+  const hidden = await text();
+  const tails = await state(() => document.querySelectorAll(".preview-paper g.participant-tail").length);
+  check("the bottom participants can be hidden from the panel", /^hide footbox$/m.test(hidden) && tails === 0 && (await noError()), `tails=${tails}`);
+  await (await page.$(".inspector .toggle")).click();
+  await waitRender();
+  check("and shown again", !/hide footbox/.test(await text()));
+}
+
+// Configuration diagram: drop a database into a frame.
+await openSample("システム構成図");
+await drag(await paletteCenter("データベース"), await centerOf(".preview-paper g.cluster text", "データセンター"), 16);
+await waitRender();
+check("dropping an element from the palette onto a frame adds it inside", /rectangle "データセンター" as DC [^\n]*\{[\s\S]*\n {2}database データベース\n\}/.test(await text()) && (await noError()));
+
+// Several selected elements are moved into a frame together.
+await page.keyboard.press("Escape");
+let gc = await entityCenter("メール配信サービス");
+await page.mouse.click(gc.x, gc.y);
+await page.keyboard.down("Control");
+gc = await entityCenter("インターネット");
+await page.mouse.click(gc.x, gc.y);
+await page.keyboard.up("Control");
+await drag(await entityCenter("メール配信サービス"), await centerOf(".preview-paper g.cluster text", "開発範囲"));
+await waitRender();
+const framed = await text();
+check(
+  "dragging one of several selected elements moves them all into the frame",
+  /rectangle "開発範囲" as Scope [^\n]*\{\n(\s{4}.*\n)*\s{4}cloud "インターネット" as Internet\n(\s{4}.*\n)*\s{2}\}/.test(framed) &&
+    /rectangle "開発範囲" as Scope [^\n]*\{\n(\s{4}.*\n)*\s{4}rectangle "メール配信サービス" as Mail[^\n]*\n(\s{4}.*\n)*\s{2}\}/.test(framed) &&
+    (await noError()),
+  framed.replace(/\n/g, " | "),
+);
+
+// The app starts in the mode used last time.
+await page.keyboard.press("Escape");
+await page.evaluate(() => document.querySelector(".preview-scroll").focus());
+await page.keyboard.down("Control");
+await page.keyboard.press("1");
+await page.keyboard.up("Control");
+await page.goto(URL.replace(/([?&])mode=[^&]*&?/, "$1"), { waitUntil: "networkidle0" });
+check("starts in the mode used last time", (await state(() => window.__trellis.useApp.getState().mode)) === "preview");
+check("the very first launch shows the tutorials", !!(await page.$(".tutorial-modal .tut-card")));
+await page.keyboard.press("Escape");
+await page.evaluate(() => window.__trellis.useApp.getState().setMode("visual"));
+
+// ------------------------------------------------------------------ tutorials
+await page.keyboard.press("F1");
+await page.waitForSelector(".tut-entry");
+await page.click(".tut-entry");
+await page.waitForSelector(".tut-card");
+const tutCards = await page.$$eval(".tut-card .tut-card-title", (els) => els.map((e) => e.textContent));
+check("Help opens the tutorial list (one per diagram type)", tutCards.length === 4, tutCards.join(", "));
+// Every step of every tutorial shows its picture.
+const badMedia = [];
+for (let c = 0; c < tutCards.length; c++) {
+  await (await page.$$(".tut-card"))[c].click();
+  await page.waitForSelector(".tut-step-head");
+  const n = (await page.$$(".tut-step-head")).length;
+  for (let i = 0; i < n; i++) {
+    await (await page.$$(".tut-step-head"))[i].click();
+    const ok = await page
+      .waitForFunction(() => document.querySelector(".tut-media .template-render-svg svg") && !document.querySelector(".tut-media .template-render-msg"), { timeout: 8000 })
+      .then(() => true, () => false);
+    if (!ok) badMedia.push(`${tutCards[c]} #${i + 1}`);
+  }
+  await page.click(".tut-back");
+  await page.waitForSelector(".tut-card");
+}
+check("every tutorial step shows its picture", badMedia.length === 0, badMedia.join(", "));
+
+// Try the class tutorial: adding a class ticks the first step off.
+await (await page.$$(".tut-card"))[1].click();
+await page.waitForSelector(".tut-try");
+await page.click(".tut-try");
+await page.waitForSelector(".tut-coach");
+await waitRender();
+check("Try it opens the sample with the guide card", (await state(() => window.__trellis.useApp.getState().mode)) === "visual" && (await state(() => document.querySelector(".tut-coach-title")?.textContent ?? "")).includes("クラスを追加"));
+pc = await paletteCenter("クラス");
+await page.mouse.click(pc.x, pc.y);
+await page.keyboard.press("Escape");
+await page.waitForFunction(() => (window.__trellis.useApp.getState().settings.tutorialProgress.class ?? []).includes(0), { timeout: 5000 }).catch(() => null);
+await page.waitForFunction(() => document.querySelector(".tut-coach-count")?.textContent?.startsWith("2"), { timeout: 5000 }).catch(() => null);
+await shot("16-tutorial-coach");
+check("doing the step on the diagram ticks it off and moves on", (await state(() => document.querySelector(".tut-coach-count")?.textContent ?? "")).startsWith("2 /"));
+// Back to the list: progress is shown, and the tutorial can be started over.
+await page.click(".tut-coach-head .icon-btn");
+await page.waitForSelector(".tut-page");
+check("the tutorial page shows the finished step", (await page.$$(".tut-step.done")).length === 1);
+await shot("17-tutorial-page");
+const resetIdx = await page.$$eval(".tut-link", (els) => els.findIndex((e) => e.textContent?.includes("最初からやり直す")));
+await (await page.$$(".tut-link"))[resetIdx].click();
+check("Start over clears the progress", (await page.$$(".tut-step.done")).length === 0);
+await page.keyboard.press("Escape");
 
 // ------------------------------------------------------------------ updates (dev preview: ?update=mock)
 const updateUrl = `${URL}${URL.includes("?") ? "&" : "?"}update=mock`;

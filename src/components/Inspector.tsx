@@ -3,6 +3,9 @@ import { revealLine } from "../lib/editorBridge";
 import {
   addMember,
   arrowColor,
+  arrowDirection,
+  setArrowDirection,
+  type Direction,
   deleteMember,
   deployBaseName,
   entityKindsFor,
@@ -69,7 +72,10 @@ import type { Member } from "../lib/plantuml/classModel";
 import { selKey, useApp } from "../store";
 import { commit, deleteSelection, selectionLine } from "./DiagramView";
 import { useSortable } from "./sortable";
-import { ColorField, CommitInput, Field, Select } from "./ui";
+import { ColorField, CommitInput, Field, Select, Toggle } from "./ui";
+import { ActivationGlyph, BorderGlyph, MessageGlyph, RelationGlyph, ShapeGlyph } from "./glyphs";
+import { ChoiceGrid, DirectionPad, FieldGroup, Section } from "./pickers";
+import { STYLE_OPTIONS, readStyle, writeStyle } from "../lib/plantuml/style";
 
 /** Focus the name field only right after the element was added. */
 function usePendingFocus(key: string) {
@@ -164,22 +170,33 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
     <>
       <PanelHeader title={plainLabel(e.display)} subtitle={kindLabel + (e.implicit ? t("insp.undeclared") : "")} info={info} />
       <div className="panel-body">
-        <Field label={t("insp.name")}>
-          <CommitInput value={e.id} {...focus} onCommit={(v) => commit(renameEntity(model, info.lines, e, v, { idOnly: true }))} />
-        </Field>
-        {(e.decl.aliased || isDeploy) && (
-          <Field label={t("insp.displayName")} hint={isDeploy ? t("insp.displayNameHint") : undefined}>
-            <CommitInput value={e.display} onCommit={(v) => commit(updateEntity(model, e, { display: v }))} />
+        <Section title={t("insp.section.basics")}>
+          <Field label={t("insp.name")}>
+            <CommitInput value={e.id} {...focus} onCommit={(v) => commit(renameEntity(model, info.lines, e, v, { idOnly: true }))} />
           </Field>
-        )}
-        <Field label={t("insp.kind")}>
-          <Select value={e.keyword.toLowerCase().replace(/\s+/g, " ")} options={kinds.map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updateEntity(model, e, { keyword: v }))} />
-        </Field>
-        <Field label={t("insp.stereotype")} hint="<<…>>">
-          <CommitInput value={e.decl.stereotype} placeholder={t("insp.stereotypeExample")} onCommit={(v) => commit(updateEntity(model, e, { stereotype: v }))} />
-        </Field>
-        <ColorSpecFields spec={e.decl.color} border={e.kind !== "object" && e.kind !== "map"} onChange={(color) => commit(updateEntity(model, e, { color }))} />
-        <PackageField model={model} info={info} sels={[{ type: "entity", id: e.id }]} current={entityPackage(model, e)} />
+          {(e.decl.aliased || isDeploy) && (
+            <Field label={t("insp.displayName")} hint={isDeploy ? t("insp.displayNameHint") : undefined}>
+              <CommitInput value={e.display} onCommit={(v) => commit(updateEntity(model, e, { display: v }))} />
+            </Field>
+          )}
+          <FieldGroup label={t("insp.kind")}>
+            <ChoiceGrid
+              label={t("insp.kind")}
+              value={e.keyword.toLowerCase().replace(/\s+/g, " ")}
+              options={kinds.map((k) => ({ value: k.keyword, label: k.label, glyph: <ShapeGlyph kind={k.kind} /> }))}
+              onChange={(v) => commit(updateEntity(model, e, { keyword: v }))}
+            />
+          </FieldGroup>
+          <Field label={t("insp.stereotype")} hint={t("insp.stereotypeHint")}>
+            <CommitInput value={e.decl.stereotype} placeholder={t("insp.stereotypeExample")} onCommit={(v) => commit(updateEntity(model, e, { stereotype: v }))} />
+          </Field>
+        </Section>
+        <Section title={t("insp.section.look")}>
+          <ColorSpecFields spec={e.decl.color} border={e.kind !== "object" && e.kind !== "map"} onChange={(color) => commit(updateEntity(model, e, { color }))} />
+        </Section>
+        <Section title={t("insp.section.layout")}>
+          <PackageField model={model} info={info} sels={[{ type: "entity", id: e.id }]} current={entityPackage(model, e)} />
+        </Section>
 
         {!isDeploy && (
         <div className="subsection">
@@ -225,8 +242,8 @@ function EntityPanel(props: { model: ClassModel; entity: Entity; info: DiagramIn
             {related.map((r) => (
               <button key={r.line} className="link-row" onClick={() => useApp.getState().select({ type: "relation", line: r.line })}>
                 <span className="link-type">{relationLabel(model.type, relationType(r.arrow))}</span>
-                <span>
-                  {r.from} <code>{r.arrow}</code> {r.to}
+                <span className="link-ends">
+                  {r.from} <RelationGlyph type={relationType(r.arrow)} w={34} /> {r.to}
                 </span>
               </button>
             ))}
@@ -244,47 +261,63 @@ function RelationPanel({ model, rel, info }: { model: ClassModel; rel: Relation;
     <>
       <PanelHeader title={relationLabel(model.type, type)} subtitle={`${rel.from} → ${rel.to}`} info={info} />
       <div className="panel-body">
-        <div className="relation-preview">
+        <div className="relation-preview" style={{ color: arrowColor(rel.arrow) || undefined }}>
           <span className="rel-end">{rel.from}</span>
-          <code>{rel.arrow}</code>
+          <RelationGlyph type={type} w={64} />
           <span className="rel-end">{rel.to}</span>
         </div>
-        <Field label={t("insp.kind")}>
-          <Select value={type} options={types.map((t) => ({ value: t, label: relationLabel(model.type, t) }))} onChange={(v) => commit(setRelationType(rel, v as RelationType))} />
-        </Field>
-        <Field label={t("insp.label")}>
-          <CommitInput value={rel.label} placeholder={t("insp.relationLabelExample")} onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />
-        </Field>
-        {model.type !== "deployment" && (
-        <div className="field-pair">
-          <Field label={t("insp.multiplicity", { name: rel.from })}>
-            <CommitInput value={rel.fromCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { fromCard: v.trim() }))} />
-          </Field>
-          <Field label={t("insp.multiplicity", { name: rel.to })}>
-            <CommitInput value={rel.toCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { toCard: v.trim() }))} />
-          </Field>
-        </div>
-        )}
-        <Field label={t("insp.lineColor")}>
-          <ColorField value={arrowColor(rel.arrow)} onChange={(v) => commit(updateRelation(rel, { arrow: setArrowColor(rel.arrow, v) }))} />
-        </Field>
-        <Field label={t("insp.ends")}>
-          <div className="field-pair">
-            <Select
-              value={rel.from}
-              options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
-              onChange={(v) => commit(updateRelation(rel, { from: v }))}
+        <Section title={t("insp.section.line")}>
+          <FieldGroup label={t("insp.kind")}>
+            <ChoiceGrid
+              label={t("insp.kind")}
+              value={type}
+              options={types.map((x) => ({ value: x, label: relationLabel(model.type, x), glyph: <RelationGlyph type={x} w={40} /> }))}
+              onChange={(v) => commit(setRelationType(rel, v as RelationType))}
             />
-            <Select
-              value={rel.to}
-              options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
-              onChange={(v) => commit(updateRelation(rel, { to: v }))}
-            />
+          </FieldGroup>
+          <Field label={t("insp.lineColor")}>
+            <ColorField value={arrowColor(rel.arrow)} onChange={(v) => commit(updateRelation(rel, { arrow: setArrowColor(rel.arrow, v) }))} />
+          </Field>
+        </Section>
+        <Section title={t("insp.section.text")}>
+          <Field label={t("insp.label")}>
+            <CommitInput value={rel.label} placeholder={t("insp.relationLabelExample")} onCommit={(v) => commit(updateRelation(rel, { label: v.trim() }))} />
+          </Field>
+          {model.type !== "deployment" && (
+            <div className="field-pair">
+              <Field label={t("insp.multiplicity", { name: rel.from })}>
+                <CommitInput value={rel.fromCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { fromCard: v.trim() }))} />
+              </Field>
+              <Field label={t("insp.multiplicity", { name: rel.to })}>
+                <CommitInput value={rel.toCard} placeholder="1, 0..*" onCommit={(v) => commit(updateRelation(rel, { toCard: v.trim() }))} />
+              </Field>
+            </div>
+          )}
+        </Section>
+        <Section title={t("insp.section.layout")}>
+          <FieldGroup label={t("insp.direction")} hint={t("insp.directionPadHint", { to: rel.to })}>
+            <DirectionPad value={arrowDirection(rel.arrow)} onChange={(d: Direction) => commit(updateRelation(rel, { arrow: setArrowDirection(rel.arrow, d) }))} />
+          </FieldGroup>
+          <Field label={t("insp.ends")}>
+            <div className="field-pair">
+              <Select
+                value={rel.from}
+                options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
+                onChange={(v) => commit(updateRelation(rel, { from: v }))}
+              />
+              <Select
+                value={rel.to}
+                options={model.entities.map((e) => ({ value: e.id, label: plainLabel(e.display) }))}
+                onChange={(v) => commit(updateRelation(rel, { to: v }))}
+              />
+            </div>
+          </Field>
+          <div className="button-row">
+            <button className="btn" onClick={() => commit(reverseRelation(rel))}>
+              <ArrowLeftRight size={14} /> {t("insp.reverse")}
+            </button>
           </div>
-        </Field>
-        <button className="btn" onClick={() => commit(reverseRelation(rel))}>
-          <ArrowLeftRight size={14} /> {t("insp.reverse")}
-        </button>
+        </Section>
       </div>
     </>
   );
@@ -312,13 +345,15 @@ function ColorSpecFields(props: { spec: string; border?: boolean; onChange: (spe
           <Field label={t("insp.borderColor")}>
             <ColorField value={c.line} onChange={(v) => props.onChange(patchColorSpec(props.spec, { line: v }))} />
           </Field>
-          <Field label={t("insp.borderStyle")}>
-            <Select
+          <FieldGroup label={t("insp.borderStyle")}>
+            <ChoiceGrid
+              label={t("insp.borderStyle")}
+              cols={4}
               value={c.lineStyle}
-              options={LINE_STYLES.map((v) => ({ value: v, label: t(`insp.borderStyle.${v || "solid"}`) }))}
+              options={LINE_STYLES.map((v) => ({ value: v, label: t(`insp.borderStyle.${v || "solid"}`), glyph: <BorderGlyph style={v} /> }))}
               onChange={(v) => props.onChange(patchColorSpec(props.spec, { lineStyle: v as (typeof LINE_STYLES)[number] }))}
             />
-          </Field>
+          </FieldGroup>
         </>
       )}
     </>
@@ -365,17 +400,28 @@ function PackagePanel({ model, pkg, info }: { model: ClassModel; pkg: Package; i
     <>
       <PanelHeader title={plainLabel(pkg.display)} subtitle={t(subtitleKey, { kind: packageKindLabel(model, pkg), count: total })} info={info} />
       <div className="panel-body">
-        <Field label={pkg.decl.aliased ? t("insp.displayName") : t("insp.name")}>
-          <CommitInput value={pkg.display} {...focus} onCommit={(v) => commit(renamePackage(model, pkg, v))} />
-        </Field>
-        <Field label={t("insp.kind")}>
-          <Select value={pkg.keyword.toLowerCase()} options={packageKindsFor(model.type).map((k) => ({ value: k.keyword, label: k.label }))} onChange={(v) => commit(updatePackage(pkg, { keyword: v }))} />
-        </Field>
-        <Field label={t("insp.stereotype")} hint="<<…>>">
-          <CommitInput value={pkg.decl.stereotype} placeholder={t("insp.layerExample")} onCommit={(v) => commit(updatePackage(pkg, { stereotype: v }))} />
-        </Field>
-        <ColorSpecFields spec={pkg.decl.color} onChange={(color) => commit(updatePackage(pkg, { color }))} />
-        <PackageField model={model} info={info} sels={[{ type: "package", line: pkg.line }]} current={packageAt(model, pkg.parent ?? -1) ?? null} exclude={pkg} />
+        <Section title={t("insp.section.basics")}>
+          <Field label={pkg.decl.aliased ? t("insp.displayName") : t("insp.name")}>
+            <CommitInput value={pkg.display} {...focus} onCommit={(v) => commit(renamePackage(model, pkg, v))} />
+          </Field>
+          <FieldGroup label={t("insp.kind")}>
+            <ChoiceGrid
+              label={t("insp.kind")}
+              value={pkg.keyword.toLowerCase()}
+              options={packageKindsFor(model.type).map((k) => ({ value: k.keyword, label: k.label, glyph: <ShapeGlyph kind={k.keyword} /> }))}
+              onChange={(v) => commit(updatePackage(pkg, { keyword: v }))}
+            />
+          </FieldGroup>
+          <Field label={t("insp.stereotype")} hint={t("insp.stereotypeHint")}>
+            <CommitInput value={pkg.decl.stereotype} placeholder={t("insp.layerExample")} onCommit={(v) => commit(updatePackage(pkg, { stereotype: v }))} />
+          </Field>
+        </Section>
+        <Section title={t("insp.section.look")}>
+          <ColorSpecFields spec={pkg.decl.color} onChange={(color) => commit(updatePackage(pkg, { color }))} />
+        </Section>
+        <Section title={t("insp.section.layout")}>
+          <PackageField model={model} info={info} sels={[{ type: "package", line: pkg.line }]} current={packageAt(model, pkg.parent ?? -1) ?? null} exclude={pkg} />
+        </Section>
 
         <div className="subsection">
           <div className="subsection-title">
@@ -533,34 +579,46 @@ function ParticipantPanel({ model, p, info }: { model: SequenceModel; p: Partici
     <>
       <PanelHeader title={p.display} subtitle={PARTICIPANT_LABELS[p.kind] ?? p.kind} info={info} />
       <div className="panel-body">
-        <Field label={t("insp.nameId")}>
-          <CommitInput value={p.id} {...focus} onCommit={(v) => commit(renameParticipant(model, info.lines, p, v, { idOnly: true }))} />
-        </Field>
-        <Field label={t("insp.displayName")}>
-          <CommitInput value={p.display} onCommit={(v) => commit(updateParticipant(model, p, { display: v }))} />
-        </Field>
-        <Field label={t("insp.kind")}>
-          <Select value={p.kind} options={PARTICIPANT_KINDS.map((k) => ({ value: k, label: PARTICIPANT_LABELS[k] }))} onChange={(v) => commit(updateParticipant(model, p, { kind: v }))} />
-        </Field>
-        <Field label={t("insp.stereotype")}>
-          <CommitInput value={p.decl.stereotype} onCommit={(v) => commit(updateParticipant(model, p, { stereotype: v }))} />
-        </Field>
-        <Field label={t("insp.color")}>
-          <ColorField value={p.decl.color} onChange={(v) => commit(updateParticipant(model, p, { color: v }))} />
-        </Field>
+        <Section title={t("insp.section.basics")}>
+          <Field label={t("insp.nameId")}>
+            <CommitInput value={p.id} {...focus} onCommit={(v) => commit(renameParticipant(model, info.lines, p, v, { idOnly: true }))} />
+          </Field>
+          <Field label={t("insp.displayName")}>
+            <CommitInput value={p.display} onCommit={(v) => commit(updateParticipant(model, p, { display: v }))} />
+          </Field>
+          <FieldGroup label={t("insp.kind")}>
+            <ChoiceGrid
+              label={t("insp.kind")}
+              value={p.kind}
+              options={PARTICIPANT_KINDS.map((k) => ({ value: k, label: PARTICIPANT_LABELS[k], glyph: <ShapeGlyph kind={k} /> }))}
+              onChange={(v) => commit(updateParticipant(model, p, { kind: v }))}
+            />
+          </FieldGroup>
+          <Field label={t("insp.stereotype")} hint={t("insp.stereotypeHint")}>
+            <CommitInput value={p.decl.stereotype} onCommit={(v) => commit(updateParticipant(model, p, { stereotype: v }))} />
+          </Field>
+        </Section>
+        <Section title={t("insp.section.look")}>
+          <Field label={t("insp.color")}>
+            <ColorField value={p.decl.color} onChange={(v) => commit(updateParticipant(model, p, { color: v }))} />
+          </Field>
+          <FootboxToggle info={info} />
+        </Section>
+        <Section title={t("insp.section.layout")}>
         <BoxField model={model} ids={[p.id]} current={boxOf(model, p)} single={p} />
-        <Field label={t("insp.order")}>
+        <FieldGroup label={t("insp.order")} hint={t("insp.keysHint", { keys: "← →" })}>
           <div className="button-row">
-            <button className="btn" disabled={idx <= 0} onClick={() => commit(moveParticipant(model, p, -1))}>
-              <ArrowLeft size={14} /> {t("insp.left")}
+            <button className="btn" title={t("insp.keyTitle", { key: "←" })} disabled={idx <= 0} onClick={() => commit(moveParticipant(model, p, -1))}>
+              <ArrowLeft size={14} /> {t("insp.left")} <kbd className="kbd">←</kbd>
             </button>
-            <button className="btn" disabled={idx >= model.participants.length - 1} onClick={() => commit(moveParticipant(model, p, 1))}>
-              {t("insp.right")} <ArrowRight size={14} />
+            <button className="btn" title={t("insp.keyTitle", { key: "→" })} disabled={idx >= model.participants.length - 1} onClick={() => commit(moveParticipant(model, p, 1))}>
+              {t("insp.right")} <ArrowRight size={14} /> <kbd className="kbd">→</kbd>
             </button>
           </div>
-        </Field>
+        </FieldGroup>
+        </Section>
         {others.length > 0 && (
-          <Field label={t("insp.sendMessage")}>
+          <FieldGroup label={t("insp.sendMessage")}>
             <div className="chip-row">
               {others.map((q) => (
                 <button key={q.id} className="chip" onClick={() => commit(addMessage(model, p.id, q.id))}>
@@ -571,7 +629,7 @@ function ParticipantPanel({ model, p, info }: { model: SequenceModel; p: Partici
                 {t("insp.self")}
               </button>
             </div>
-          </Field>
+          </FieldGroup>
         )}
       </div>
     </>
@@ -584,7 +642,12 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   // PlantUML: `[` only works as a sender (from the left edge), `]` only as a receiver.
   const externalFrom = [{ value: "[", label: t("insp.externalFrom") }];
   const externalTo = [{ value: "]", label: t("insp.externalTo") }];
-  const arrowOptions = MESSAGE_STYLES.map((s) => ({ value: s.arrow, label: s.label }));
+  const arrowOptions = MESSAGE_STYLES.map((s) => ({ value: s.arrow, label: s.label, title: t(`messageStyle.${s.style}.desc`), glyph: <MessageGlyph arrow={s.arrow} /> }));
+  const name = (id: string) => (id === "[" || id === "]" ? t("insp.outside") : model.participants.find((p) => p.id === id)?.display ?? id);
+  // PlantUML rejects a destroyed participant that is still used further down (messages, activate ...).
+  const usedLater =
+    model.messages.some((x) => x.line > msg.line && (x.from === msg.to || x.to === msg.to)) ||
+    info.lines.slice(msg.line + 1).some((l) => /^\s*(activate|deactivate|destroy)\s+(\S+)/i.exec(l)?.[2]?.replace(/"/g, "") === msg.to);
   if (msg.kind === "return") {
     return (
       <>
@@ -599,59 +662,95 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   }
   return (
     <>
-      <PanelHeader title={msg.label || t("insp.noLabel")} subtitle={`${msg.from} ${msg.arrow} ${msg.to}`} info={info} />
+      <PanelHeader title={msg.label || t("insp.noLabel")} subtitle={msg.from === msg.to ? t("insp.selfMessage", { name: name(msg.from) }) : `${name(msg.from)} → ${name(msg.to)}`} info={info} />
       <div className="panel-body">
-        <Field label={t("insp.label")}>
-          <CommitInput value={msg.label} placeholder={t("insp.messageName")} onCommit={(v) => commit(updateMessage(msg, { label: v.trim() }))} />
-        </Field>
-        <div className="field-pair">
-          <Field label={t("insp.sender")}>
-            <Select value={msg.from} options={[...options, ...externalFrom]} onChange={(v) => commit(updateMessage(msg, { from: v }))} />
-          </Field>
-          <Field label={t("insp.receiver")}>
-            <Select value={msg.to} options={[...options, ...externalTo]} onChange={(v) => commit(updateMessage(msg, { to: v }))} />
-          </Field>
+        <div className="relation-preview">
+          <span className="rel-end">{name(msg.from)}</span>
+          <MessageGlyph arrow={msg.arrow} w={64} />
+          <span className="rel-end">{name(msg.to)}</span>
         </div>
-        <Field label={t("insp.arrow")}>
-          <Select value={msg.arrow} options={arrowOptions} onChange={(v) => commit(updateMessage(msg, { arrow: v }))} />
-        </Field>
-        <Field label={t("insp.activation")}>
-          <Select
-            value={msg.activation}
-            options={[
-              { value: "", label: t("insp.activationNone") },
-              { value: "++", label: t("insp.activationOn") },
-              { value: "--", label: t("insp.activationOff") },
-              { value: "**", label: t("insp.activationCreate") },
-              { value: "!!", label: t("insp.activationDestroy") },
-            ]}
-            onChange={(v) => commit(updateMessage(msg, { activation: v }))}
-          />
-        </Field>
-        <Field label={t("insp.sequenceOrder")}>
+        <Section title={t("insp.section.basics")}>
+          <Field label={t("insp.label")}>
+            <CommitInput value={msg.label} placeholder={t("insp.messageName")} onCommit={(v) => commit(updateMessage(msg, { label: v.trim() }))} />
+          </Field>
+          <div className="field-pair">
+            <Field label={t("insp.sender")}>
+              <Select value={msg.from} options={[...options, ...externalFrom]} onChange={(v) => commit(updateMessage(msg, { from: v }))} />
+            </Field>
+            <Field label={t("insp.receiver")}>
+              <Select value={msg.to} options={[...options, ...externalTo]} onChange={(v) => commit(updateMessage(msg, { to: v }))} />
+            </Field>
+          </div>
+        </Section>
+        <Section title={t("insp.section.line")}>
+          <FieldGroup label={t("insp.arrow")}>
+            <ChoiceGrid label={t("insp.arrow")} value={msg.arrow} options={arrowOptions} onChange={(v) => commit(updateMessage(msg, { arrow: v }))} />
+          </FieldGroup>
+          <FieldGroup label={t("insp.activation")} hint={t("insp.activationHint")}>
+            <ChoiceGrid
+              label={t("insp.activation")}
+              value={msg.activation}
+              options={[
+                { value: "", label: t("insp.activationNone") },
+                { value: "++", label: t("insp.activationOn") },
+                { value: "--", label: t("insp.activationOff") },
+                { value: "**", label: t("insp.activationCreate") },
+                { value: "!!", label: t("insp.activationDestroy"), disabled: usedLater, title: usedLater ? t("insp.destroyUsedLater", { name: name(msg.to) }) : undefined },
+              ].map((o) => ({ ...o, glyph: <ActivationGlyph value={o.value} /> }))}
+              onChange={(v) => commit(updateMessage(msg, { activation: v }))}
+            />
+          </FieldGroup>
+        </Section>
+        <Section title={t("insp.section.layout")}>
+        <FieldGroup label={t("insp.sequenceOrder")} hint={t("insp.keysHint", { keys: "↑ ↓" })}>
           <div className="button-row">
-            <button className="btn" disabled={idx <= 0} onClick={() => commit(moveMessage(model, info.lines, msg, -1))}>
-              <ArrowUp size={14} /> {t("insp.up")}
+            <button className="btn" title={t("insp.keyTitle", { key: "↑" })} disabled={idx <= 0} onClick={() => commit(moveMessage(model, info.lines, msg, -1))}>
+              <ArrowUp size={14} /> {t("insp.up")} <kbd className="kbd">↑</kbd>
             </button>
-            <button className="btn" disabled={idx >= model.messages.length - 1} onClick={() => commit(moveMessage(model, info.lines, msg, 1))}>
-              <ArrowDown size={14} /> {t("insp.down")}
+            <button className="btn" title={t("insp.keyTitle", { key: "↓" })} disabled={idx >= model.messages.length - 1} onClick={() => commit(moveMessage(model, info.lines, msg, 1))}>
+              <ArrowDown size={14} /> {t("insp.down")} <kbd className="kbd">↓</kbd>
             </button>
             <button className="btn" onClick={() => commit(updateMessage(msg, { from: msg.to, to: msg.from }))}>
               <ArrowLeftRight size={14} /> {t("insp.flip")}
             </button>
           </div>
-        </Field>
-        <Field label={t("insp.wrapInCombinedFragment")}>
+        </FieldGroup>
+        <FieldGroup label={t("insp.wrapInCombinedFragment")}>
           <div className="chip-row">
             {(Object.keys(FRAGMENT_LABELS) as FragmentKind[]).map((k) => (
               <button key={k} className="chip" title={FRAGMENT_LABELS[k]} onClick={() => commit(wrapInFragment(info.lines, msg.line, msg.line, k, k === "loop" ? t("src.loopCondition") : k === "group" ? t("src.group") : t("src.condition")))}>
-                {k}
+                {FRAGMENT_LABELS[k]}
               </button>
             ))}
           </div>
-        </Field>
+        </FieldGroup>
+        </Section>
       </div>
     </>
+  );
+}
+
+/**
+ * `hide footbox`: participants drawn only at the top. Written into this diagram; when the style
+ * settings hide them for every sequence diagram, says so and offers to open those settings.
+ */
+function FootboxToggle({ info }: { info: DiagramInfo }) {
+  const opt = STYLE_OPTIONS.find((o) => o.key === "footbox")!;
+  const pref = useApp((s) => s.settings.styles[info.type]?.footbox === "true");
+  const inFile = readStyle(info.lines, info.block, opt).line !== null;
+  const hidden = inFile || pref;
+  return (
+    <div className="field">
+      <Toggle label={t("insp.footbox")} checked={!hidden} onChange={(show) => commit({ edits: writeStyle(info.lines, info.block, opt, show ? "" : "true") })} />
+      {pref && !inFile && (
+        <div className="hint">
+          {t("insp.footboxByStyle")}{" "}
+          <button className="link-btn" onClick={() => !useApp.getState().stylePanelOpen && useApp.getState().toggleStylePanel()}>
+            {t("insp.openStyle")}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -709,6 +808,11 @@ function Overview({ info }: { info: DiagramInfo }) {
           </span>
         </div>
       )}
+      {m?.type === "sequence" && (
+        <Section title={t("insp.section.diagram")}>
+          <FootboxToggle info={info} />
+        </Section>
+      )}
       <ul className="tips">
         {supported ? (
           <>
@@ -716,6 +820,7 @@ function Overview({ info }: { info: DiagramInfo }) {
             <li>{t("insp.tipVisual2")}</li>
             <li>{t("insp.tipVisual3")}</li>
             <li>{t("insp.tipVisual4")}</li>
+            <li>{t("insp.tipVisual5")}</li>
           </>
         ) : (
           <>

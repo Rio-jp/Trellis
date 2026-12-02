@@ -103,6 +103,14 @@ export function ShapeGlyph({ kind }: { kind: string }) {
           <rect x="3" y="5" width="16" height="12" rx="5" />
         </svg>
       );
+    case "package":
+    case "namespace":
+      return (
+        <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+          <path d="M3 8V4h7v4" />
+          <rect x="3" y="8" width="16" height="10" />
+        </svg>
+      );
     case "folder":
       return (
         <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
@@ -144,23 +152,28 @@ export function ShapeGlyph({ kind }: { kind: string }) {
   }
 }
 
-export function RelationGlyph({ type }: { type: RelationType }) {
+/** A relation drawn as PlantUML draws it (line style and heads). `w`: width of the glyph. */
+export function RelationGlyph({ type, w = 22 }: { type: RelationType; w?: number }) {
   const dashed = type === "realization" || type === "dependency" || type === "bidirectionalDotted";
   const both = type === "bidirectional" || type === "bidirectionalDotted";
-  const line = <path d={both ? "M4 11H18" : "M3 11H17"} strokeDasharray={dashed ? "2.5 2" : undefined} />;
+  const R = w - 3;
+  const diamond = type === "aggregation" || type === "composition";
+  const x0 = diamond ? 9 : both ? 4 : 3;
+  const x1 = type === "inheritance" || type === "realization" ? R - 5 : both ? R - 1 : R;
+  const line = <path d={`M${x0} 11H${x1}`} strokeDasharray={dashed ? "2.5 2" : undefined} />;
   let head: React.ReactNode = null;
   switch (type) {
     case "bidirectional":
     case "bidirectionalDotted":
-      head = <path d="M15 7l4 4-4 4M7 7l-4 4 4 4" />;
+      head = <path d={`M${R - 4} 7l4 4-4 4M7 7l-4 4 4 4`} />;
       break;
     case "directed":
     case "dependency":
-      head = <path d="M15 7l4 4-4 4" />;
+      head = <path d={`M${R - 4} 7l4 4-4 4`} />;
       break;
     case "inheritance":
     case "realization":
-      head = <path d="M15 7l5 4-5 4z" fill="var(--panel)" />;
+      head = <path d={`M${R - 5} 7l5 4-5 4z`} fill="var(--panel)" />;
       break;
     case "aggregation":
       head = <path d="M3 11l3-3 3 3-3 3z" fill="var(--panel)" />;
@@ -170,9 +183,91 @@ export function RelationGlyph({ type }: { type: RelationType }) {
       break;
   }
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" {...S}>
+    <svg width={w} height="22" viewBox={`0 0 ${w} 22`} {...S}>
       {line}
       {head}
     </svg>
   );
+}
+
+/** A sequence message arrow (`->`, `->>`, `-->`, `-->>`, `->x`, `<->`) as it is drawn. */
+export function MessageGlyph({ arrow, w = 44 }: { arrow: string; w?: number }) {
+  const a = arrow.replace(/\[[^\]]*\]/g, "");
+  const dashed = /--/.test(a);
+  const R = w - 3;
+  const left = a.startsWith("<");
+  const open = />>/.test(a);
+  const lost = /x$/.test(a);
+  const right = />/.test(a);
+  const filledHead = (x: number, dir: 1 | -1) => <path d={`M${x} 11l${-6 * dir} -3.5v7z`} fill="currentColor" />;
+  return (
+    <svg width={w} height="22" viewBox={`0 0 ${w} 22`} {...S}>
+      <path d={`M${left ? 5 : 3} 11H${lost ? R - 6 : right && !open ? R - 4 : R}`} strokeDasharray={dashed ? "3 2.5" : undefined} />
+      {right && (open ? <path d={`M${R - 6} 7.5l6 3.5-6 3.5`} /> : filledHead(R, 1))}
+      {lost && <path d={`M${R - 6} 7.5l6 7M${R} 7.5l-6 7`} />}
+      {left && filledHead(3, -1)}
+    </svg>
+  );
+}
+
+/** A border sample (solid / dashed / dotted / bold). */
+export function BorderGlyph({ style }: { style: string }) {
+  const dash = style === "dashed" ? "4 2.5" : style === "dotted" ? "1 2" : undefined;
+  return (
+    <svg width="30" height="22" viewBox="0 0 30 22" {...S} strokeWidth={style === "bold" ? 2.6 : 1.4}>
+      <rect x="3" y="4" width="24" height="14" rx="1.5" strokeDasharray={dash} />
+    </svg>
+  );
+}
+
+/** What an activation mark does on the lifelines: `++` starts a bar, `--` ends one, `**` creates, `!!` destroys. */
+export function ActivationGlyph({ value }: { value: string }) {
+  const lifeline = (x: number, y0 = 2, y1 = 20) => <path d={`M${x} ${y0}V${y1}`} strokeDasharray="2 2" strokeWidth={1} />;
+  const arrow = <path d="M8 11H29m-4-3l4 3-4 3" />;
+  switch (value) {
+    case "++":
+      return (
+        <svg width="40" height="22" viewBox="0 0 40 22" {...S}>
+          {lifeline(6)}
+          {lifeline(33, 2, 11)}
+          {arrow}
+          <rect x="30.5" y="11" width="5" height="9" fill="var(--accent-soft)" />
+        </svg>
+      );
+    case "--":
+      return (
+        <svg width="40" height="22" viewBox="0 0 40 22" {...S}>
+          <rect x="3.5" y="2" width="5" height="9" fill="var(--accent-soft)" />
+          {lifeline(6, 11, 20)}
+          {lifeline(33)}
+          {arrow}
+        </svg>
+      );
+    case "**":
+      return (
+        <svg width="40" height="22" viewBox="0 0 40 22" {...S}>
+          {lifeline(6)}
+          <path d="M8 11H22m-4-3l4 3-4 3" />
+          <rect x="23" y="6" width="14" height="10" rx="1" />
+          {lifeline(30, 16, 21)}
+        </svg>
+      );
+    case "!!":
+      return (
+        <svg width="40" height="22" viewBox="0 0 40 22" {...S}>
+          {lifeline(6)}
+          {lifeline(33, 2, 11)}
+          {arrow}
+          <path d="M29 7l8 8M37 7l-8 8" strokeWidth={1.8} />
+        </svg>
+      );
+    default:
+      return (
+        <svg width="40" height="22" viewBox="0 0 40 22" {...S}>
+          {lifeline(6)}
+          {lifeline(33)}
+          {arrow}
+        </svg>
+      );
+  }
 }

@@ -222,6 +222,18 @@ for (const id of TEMPLATES) {
         });
       }
     }
+    // Every choice shown as a picture (kind, line shape, border, direction, ...).
+    await page.mouse.click(t.x, t.y);
+    await sleep(80);
+    const choices = await page.$$eval(".inspector .choice, .inspector .pad-btn", (els) => els.map((e) => `${e.closest("[aria-label]")?.getAttribute("aria-label")}=${e.getAttribute("data-value")}`));
+    await closeOverlays();
+    for (let c = 0; c < choices.length; c++) {
+      await verify(`${id} ${t.kind} inspector choice ${choices[c]}`, async () => {
+        await page.mouse.click(t.x, t.y);
+        await sleep(80);
+        await page.evaluate((ci) => document.querySelectorAll(".inspector .choice, .inspector .pad-btn")[ci]?.click(), c);
+      });
+    }
   }
 
   // 2) Every palette part (tools excluded).

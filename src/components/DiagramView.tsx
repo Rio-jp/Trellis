@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { commit, isEmptyDiagram, paletteTypeFor, START_CHOICES, startDiagram } from "../lib/actions";
+import { commit, commitAndLabel, isEmptyDiagram, paletteTypeFor, START_CHOICES, startDiagram } from "../lib/actions";
 import { updateNote } from "../lib/plantuml/notes";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
+import { makePlaceSpec } from "./placeInteractions";
+import { canCopy, canPaste, copyItems, cutItems, duplicateItems, pasteItems } from "./clipboardActions";
 import { buildDiagramMenu } from "./diagramMenu";
 import { revealLine } from "../lib/editorBridge";
 import { deleteMany } from "../lib/plantuml/batch";
-import { addRelation, moveMemberTo, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
+import { addRelation, deployBaseName, directionOf, moveMember, moveMemberTo, setArrowDirection, moveMemberToEntity, renameEntity, updateMember, updateRelation } from "../lib/plantuml/classEdits";
 import type { ClassModel, Package } from "../lib/plantuml/classModel";
 import { entityPackage, isWithin, moveToPackage, packageAt, renamePackage } from "../lib/plantuml/packageEdits";
 import { boxAt, updateBox } from "../lib/plantuml/boxEdits";
-import { boxOf, type SeqBox } from "../lib/plantuml/sequenceModel";
-import type { Selection } from "../lib/plantuml/lineEdits";
-import { moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
+import { boxOf, PARTICIPANT_LABELS, type SeqBox } from "../lib/plantuml/sequenceModel";
+import type { EditResult, Selection } from "../lib/plantuml/lineEdits";
+import { moveMessage, moveParticipant, moveParticipantsTo, moveParticipantTo, renameParticipant, updateFragment, updateMessage } from "../lib/plantuml/sequenceEdits";
 import type { SequenceModel } from "../lib/plantuml/sequenceModel";
 import { buildHitMap, selectionKey } from "../lib/plantuml/svgMap";
 import type { DiagramInfo } from "../lib/useDiagram";
@@ -19,7 +21,7 @@ import { selKey, useApp } from "../store";
 import { t, useT } from "../lib/i18n";
 import { Preview, type CanvasRect, type ConnectSpec, type DragSpec, type Hit, type PreviewCtx } from "./Preview";
 import { classHandles } from "./classInteractions";
-import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag } from "./sequenceInteractions";
+import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove, sequenceMessagesPreview } from "./sequenceInteractions";
 
 export { commit };
 
@@ -38,6 +40,43 @@ export function selectionLine(info: DiagramInfo, sel: Selection | null): number 
 }
 
 /** Deletes every selected item (falls back to the primary selection). */
+/**
+ * Arrow keys: participants left/right, messages and members up/down, and the
+ * direction of a relation (where its target is placed).
+ */
+function moveByKey(info: DiagramInfo, sel: Selection, key: string): EditResult | null {
+  const m = info.model;
+  if (!m) return null;
+  const dir = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
+  const vertical = key === "ArrowUp" || key === "ArrowDown";
+  if (m.type === "sequence") {
+    if (sel.type === "participant" && !vertical) {
+      const p = m.participants.find((x) => x.id === sel.id);
+      return p ? moveParticipant(m, p, dir) : null;
+    }
+    if (sel.type === "message" && vertical) {
+      const msg = m.messages.find((x) => x.line === sel.line);
+      return msg ? moveMessage(m, info.lines, msg, dir) : null;
+    }
+    return null;
+  }
+  if (sel.type === "member" && vertical) {
+    const e = m.entities.find((x) => x.id === sel.id);
+    const member = e && [...e.members, ...e.extMembers].find((x) => x.line === sel.line);
+    if (!e || !member) return null;
+    const r = moveMember(info.lines, e, member, dir);
+    const list = e.members.includes(member) ? e.members : e.extMembers;
+    const other = list[list.indexOf(member) + dir];
+    return r.edits.length && other ? { ...r, select: { type: "member", id: e.id, line: other.line } } : r;
+  }
+  if (sel.type === "relation") {
+    const r = m.relations.find((x) => x.line === sel.line);
+    const d = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" } as const)[key as "ArrowUp"];
+    return r && d ? updateRelation(r, { arrow: setArrowDirection(r.arrow, d) }) : null;
+  }
+  return null;
+}
+
 export function deleteSelection(info: DiagramInfo, sel: Selection | null): boolean {
   const { multi } = useApp.getState();
   const targets = multi.length > 1 ? multi : sel ? [sel] : [];
@@ -120,18 +159,30 @@ function slotIndex(positions: number[], value: number): number {
 }
 
 /** Drag & drop semantics per diagram type (draw.io-like reordering). */
+/** The dragged item and everything selected with it (when it is part of a multi-selection). */
+function dragGroup(s: Selection): Selection[] {
+  const multi = useApp.getState().multi;
+  return multi.length > 1 && multi.some((m) => selKey(m) === selKey(s)) ? multi : [s];
+}
+
 function makeDragSpec(info: DiagramInfo): DragSpec | null {
   const model = info.model;
   if (!model) return null;
+  const ghostText = (s: Selection, el: Element) => {
+    const n = dragGroup(s).length;
+    return n > 1 ? t("drag.items", { count: n }) : (el.textContent ?? "").trim().slice(0, 40);
+  };
 
   if (model.type === "sequence") {
     const headRect = (ctx: PreviewCtx, id: string) => {
       const rects = ctx.rectsOf(`participant:${id}`);
       return rects.sort((a, b) => a.y - b.y)[0];
     };
+    /** Participants that move together with `id` (the multi-selection it is part of). */
+    const movingIds = (id: string) => new Set(dragGroup({ type: "participant", id }).filter((x) => x.type === "participant").map((x) => (x as { id: string }).id));
     const participantSlots = (ctx: PreviewCtx, id: string) =>
       model.participants
-        .filter((p) => p.id !== id)
+        .filter((p) => !movingIds(id).has(p.id))
         .map((p) => ({ p, r: headRect(ctx, p.id) }))
         .filter((x): x is { p: (typeof model.participants)[number]; r: CanvasRect } => !!x.r)
         .sort((a, b) => center(a.r).x - center(b.r).x);
@@ -151,7 +202,9 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     };
 
     return {
-      canDrag: (s) => s.type === "participant" || s.type === "message",
+      // Participants are moved by their head / foot box (the dashed lifeline draws messages).
+      canDrag: (s, el) => s.type === "message" || (s.type === "participant" && !!el?.closest("g.participant-head, g.participant-tail")),
+      ghostText,
       preview: (s, p, ctx) => {
         if (s.type === "participant") {
           const slots = participantSlots(ctx, s.id);
@@ -163,19 +216,35 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
           const target = boxUnder(ctx, p);
           const current = part ? boxOf(model, part) : null;
           const where = target !== current ? (target ? t("drag.intoGroup", { name: target.title || t("src.group") }) : t("drag.outOfGroup")) : "";
-          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label: t("drag.toPosition", { where, n: idx + 1 }) };
+          const n = movingIds(s.id).size;
+          const label = t("drag.toPosition", { where, n: idx + 1 }) + (n > 1 ? ` (${t("drag.items", { count: n })})` : "");
+          return { kind: "line", x1: x, y1: ctx.paper.y + 6, x2: x, y2: ctx.paper.y + ctx.paper.h - 6, label };
         }
-        // A provisional arrow between the message's own participants.
-        if (s.type === "message") return messageDrag.preview(s, p, ctx);
+        // A provisional arrow between the message's own participants (one per message for a multi-selection).
+        if (s.type === "message") {
+          const lines = dragGroup(s).filter((x) => x.type === "message").map((x) => (x as { line: number }).line);
+          return lines.length > 1 ? sequenceMessagesPreview(model, lines, p, ctx) : messageDrag.preview(s, p, ctx);
+        }
         return null;
       },
       drop: (s, p, ctx) => {
         if (s.type === "participant") {
           const part = model.participants.find((x) => x.id === s.id);
           const slots = participantSlots(ctx, s.id);
-          if (part) commit(moveParticipantTo(model, part, slotIndex(slots.map((x) => center(x.r).x), p.x), model.boxes.length ? boxUnder(ctx, p) : undefined));
+          const index = slotIndex(slots.map((x) => center(x.r).x), p.x);
+          const box = model.boxes.length ? boxUnder(ctx, p) : undefined;
+          const ids = movingIds(s.id);
+          if (ids.size > 1) commit(moveParticipantsTo(model, model.participants.filter((q) => ids.has(q.id)), index, box));
+          else if (part) commit(moveParticipantTo(model, part, index, box));
         } else if (s.type === "message") {
-          messageDrag.drop(s, p, ctx);
+          const lines = dragGroup(s).filter((x) => x.type === "message").map((x) => (x as { line: number }).line);
+          if (lines.length > 1) {
+            const r = sequenceMessagesMove(model, info.lines, lines, p, ctx);
+            if (r?.edits.length) {
+              commit(r);
+              useApp.getState().setMulti(r.selectAll);
+            }
+          } else messageDrag.drop(s, p, ctx);
         }
       },
     };
@@ -212,23 +281,33 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     }
     return best;
   };
+  /** Where the dragged elements / packages (with the rest of the selection) would go. */
   const packageDrop = (s: Selection, pt: { x: number; y: number }, ctx: PreviewCtx) => {
+    const group = dragGroup(s).filter((x) => x.type === "entity" || x.type === "package");
+    const items = group.length ? group : [s];
+    const parentOf = (x: Selection) => {
+      const pkg = x.type === "package" ? packageAt(model, x.line) : undefined;
+      const e = x.type === "entity" ? model.entities.find((y) => y.id === x.id) : undefined;
+      return pkg ? packageAt(model, pkg.parent ?? -1) ?? null : e ? entityPackage(model, e) : undefined;
+    };
     const dragged = s.type === "package" ? packageAt(model, s.line) : undefined;
-    const e = s.type === "entity" ? model.entities.find((x) => x.id === s.id) : undefined;
-    if (!dragged && !e) return null;
-    const parent = dragged ? packageAt(model, dragged.parent ?? -1) ?? null : entityPackage(model, e!);
+    if (parentOf(s) === undefined) return null;
     const target = packageUnder(ctx, pt, dragged);
-    return target === parent ? null : { target };
+    // A package can not go into itself (or anything inside it).
+    if (target && items.some((x) => x.type === "package" && isWithin(target, packageAt(model, x.line)!))) return null;
+    return items.every((x) => parentOf(x) === target) ? null : { target, items };
   };
 
   return {
     canDrag: (s) => s.type === "member" || s.type === "entity" || s.type === "package",
+    ghostText,
     preview: (s, p, ctx) => {
       if (s.type === "entity" || s.type === "package") {
         const drop = packageDrop(s, p, ctx);
         if (!drop) return null;
         const r = drop.target ? ctx.rectsOf(`package:${drop.target.line}`)[0] : ctx.paper;
-        return { kind: "box", ...r, label: drop.target ? t("drag.moveInto", { name: drop.target.display }) : t("drag.outOfPackage") };
+        const where = drop.target ? t("drag.moveInto", { name: drop.target.display }) : t("drag.outOfPackage");
+        return { kind: "box", ...r, label: drop.items.length > 1 ? `${where} (${t("drag.items", { count: drop.items.length })})` : where };
       }
       if (s.type !== "member") return null;
       const target = targetEntity(ctx);
@@ -253,7 +332,11 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     drop: (s, p, ctx) => {
       if (s.type === "entity" || s.type === "package") {
         const drop = packageDrop(s, p, ctx);
-        if (drop) commit(moveToPackage(model, info.lines, [s], drop.target));
+        if (drop) {
+          commit(moveToPackage(model, info.lines, drop.items, drop.target));
+          const entities = drop.items.filter((x) => x.type === "entity");
+          if (drop.items.length > 1 && entities.length) useApp.getState().setMulti(entities);
+        }
         return;
       }
       if (s.type !== "member") return;
@@ -351,17 +434,27 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
       const entityOf = (s: Selection | null) => (s && (s.type === "entity" || s.type === "member") ? s.id : null);
       return {
         accepts: (s: Selection) => entityOf(s) !== null,
-        onConnect: (a, b) => {
+        onConnect: (a, b, start, end) => {
           const from = entityOf(a);
           const to = entityOf(b);
-          if (from && to) commit(addRelation(cm, from, to, tool.relation));
-          // Started from the context menu: a one-shot connection.
-          if (tool.from) setTool({ kind: "select" });
+          // Drawn to the right: the target is placed to the right, and so on.
+          if (from && to) commitAndLabel(addRelation(cm, from, to, tool.relation, directionOf(end.x - start.x, end.y - start.y)));
+          // One drawing, then back to selecting (unless the tool was locked with a double-click).
+          if (!tool.sticky) setTool({ kind: "select" });
         },
       };
     }
     // Sequence: the message is inserted at the height where it was drawn.
-    if (tool.kind === "message" && model?.type === "sequence") return sequenceConnect(model as SequenceModel, info.lines, tool.arrow);
+    if (tool.kind === "message" && model?.type === "sequence") {
+      const spec = sequenceConnect(model as SequenceModel, info.lines, tool.arrow);
+      return {
+        ...spec,
+        onConnect: (...args) => {
+          spec.onConnect(...args);
+          if (!tool.sticky) setTool({ kind: "select" });
+        },
+      };
+    }
     return null;
   }, [visual, tool, model, info.lines, setTool]);
   const connectSeed = useMemo((): Selection | null => (tool.kind === "relation" && tool.from ? { type: "entity", id: tool.from } : null), [tool]);
@@ -369,9 +462,21 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   const drag = useMemo(() => (visual && tool.kind === "select" ? makeDragSpec(info) : null), [visual, tool, info]);
   const handles = useMemo(() => {
     if (!visual || tool.kind !== "select" || !model) return null;
-    return model.type === "sequence" ? sequenceHandles(model as SequenceModel) : classHandles(model as ClassModel);
-  }, [visual, tool, model]);
-  const handleOwnerTypes: Selection["type"][] = ["message", "relation", "entity", "member"];
+    return model.type === "sequence" ? sequenceHandles(model as SequenceModel, info.lines) : classHandles(model as ClassModel);
+  }, [visual, tool, model, info.lines]);
+  const place = useMemo(() => (visual ? makePlaceSpec(info, paletteTypeFor(info, paletteChoice)) : null), [visual, info, paletteChoice]);
+  // Double-click on empty space: a new element right there (a participant at that position in sequences).
+  const onDoubleEmpty = useCallback(
+    (p: { x: number; y: number }, ctx: PreviewCtx) => {
+      if (!place || !model || tool.kind !== "select") return;
+      if (model.type === "sequence") place.drop({ kind: "participant", participant: "participant", label: PARTICIPANT_LABELS.participant }, p, ctx);
+      else if (model.type === "deployment") place.drop({ kind: "entity", keyword: "rectangle", base: deployBaseName("rectangle"), label: "" }, p, ctx);
+      else if (model.type === "object") place.drop({ kind: "entity", keyword: "object", base: "obj", label: "" }, p, ctx);
+      else place.drop({ kind: "entity", keyword: "class", base: "Class", label: "" }, p, ctx);
+    },
+    [place, model, tool],
+  );
+  const handleOwnerTypes: Selection["type"][] = ["message", "relation", "entity", "member", "participant"];
 
   // Keyboard shortcuts for the visual editor.
   const infoRef = useRef(info);
@@ -400,6 +505,26 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         const m = cur.model;
         if (m?.type === "sequence") setMulti(m.participants.map((p) => ({ type: "participant", id: p.id })));
         else if (m) setMulti(m.entities.map((x) => ({ type: "entity", id: x.id })));
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && ["c", "x", "v", "d"].includes(e.key.toLowerCase())) {
+        const k = e.key.toLowerCase();
+        if (k === "v") {
+          if (!canPaste(cur)) return;
+          e.preventDefault();
+          pasteItems(cur);
+        } else {
+          if (!canCopy(cur)) return;
+          e.preventDefault();
+          if (k === "c") copyItems(cur);
+          else if (k === "x") cutItems(cur);
+          else duplicateItems(cur);
+        }
+      } else if (e.key.startsWith("Arrow") && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && sel) {
+        // Only when it moves something: otherwise the keys keep scrolling the diagram.
+        const r = moveByKey(cur, sel, e.key);
+        if (r) {
+          e.preventDefault();
+          if (r.edits.length) commit(r);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -407,6 +532,29 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   }, [visual, setTool, select, setMulti, openInline]);
 
   useEffect(() => setInline(null), [mode]);
+
+  // A line was just drawn: once it is on the diagram (rendered and selected), edit its label.
+  const pendingLabel = useApp((s) => s.pendingLabel);
+  useEffect(() => {
+    if (!pendingLabel) return;
+    if (!visual) return useApp.getState().setPendingLabel(null);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const app = useApp.getState();
+      const el = document.querySelector(".preview-paper .tr-selected");
+      const canvas = document.querySelector(".preview-canvas") as HTMLElement | null;
+      const ready = !app.render.pending && app.selection && selKey(app.selection) === selKey(pendingLabel) && inlineValue(info, pendingLabel) !== null;
+      if (ready && el && canvas) {
+        clearInterval(timer);
+        app.setPendingLabel(null);
+        openInline(pendingLabel, el, canvas);
+      } else if (++tries > 40) {
+        clearInterval(timer);
+        app.setPendingLabel(null);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [pendingLabel, visual, info, openInline]);
 
   /** Opens the inline editor on whatever element is drawn for `sel`. */
   const renameSel = useCallback(
@@ -448,13 +596,11 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
   ) : null;
 
   let hint: string | null = null;
-  if (visual && connect) {
+  if (visual && connect && tool.kind !== "select") {
     hint =
-      tool.kind === "relation"
-        ? tool.from
-          ? t("hint.relationTo")
-          : t("hint.relation")
-        : t("hint.message");
+      tool.kind === "relation" && tool.from
+        ? t("hint.relationTo")
+        : t("hint.compose", { what: t(tool.kind === "relation" ? "hint.relation" : "hint.message"), how: t(tool.sticky ? "hint.sticky" : "hint.once") });
   }
 
   return (
@@ -475,9 +621,11 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
         onHit={onHit}
         onMarquee={onMarquee}
         onDoubleHit={onDoubleHit}
+        onDoubleEmpty={onDoubleEmpty}
         connect={connect}
         connectSeed={connectSeed}
         drag={drag}
+        place={place}
         handles={handles}
         handleFallback={selection && handleOwnerTypes.includes(selection.type) && multi.length <= 1 ? selection : null}
         bandHitTypes={model?.type === "sequence" ? ["message", "participant"] : model ? ["package"] : undefined}
@@ -499,6 +647,17 @@ function InlineEditor({ edit, onDone }: { edit: InlineEdit; onDone: (v: string |
     done.current = true;
     onDone(v);
   };
+  // Pressing anywhere else (e.g. grabbing a handle) confirms and closes the editor, so it never covers the diagram.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".inline-editor")) finish(valueRef.current);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const multiline = edit.sel.type === "note";
   const width = Math.max(multiline ? 220 : 160, edit.rect.w + 24);
   const common = {

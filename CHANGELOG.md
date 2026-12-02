@@ -5,6 +5,23 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.4.1] - 2026-12-02
+
+### Improved
+
+- Trellis now opens in the editing mode you used last time
+- Place parts by dragging them from the palette onto the diagram, or double-click an empty spot to add one there
+- A tool from the palette is used once with a click; double-click it to keep drawing until you press Esc
+- Type a label right after drawing a line, and set where the target goes by the direction you draw it in
+- Copy, cut, paste, and duplicate (Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D)
+- Arrow keys reorder the selected participant, message, or member, and set the direction of a selected line. The properties panel shows the keys
+- Sequence diagrams: hover a lifeline to draw a message from that height, and drag the top or bottom box of a participant to reorder it
+- Drag several selected items together; the preview shows all of them moving
+- Properties show line styles, arrows, shapes, and border styles as pictures instead of drop-downs, grouped into Basics, Line, Look, and Layout
+- Sequence diagrams: show or hide the participants at the bottom from the properties panel
+- Step-by-step tutorials for each diagram type (Help → Tutorials), which you can run again at any time
+- Updated an internal component to a version with a security fix
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

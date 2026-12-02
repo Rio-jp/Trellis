@@ -3,6 +3,7 @@ import type { Selection } from "./lib/plantuml/lineEdits";
 import type { RelationType } from "./lib/plantuml/classEdits";
 import type { LayoutEngine } from "./lib/tauri";
 import type { DiagramType } from "./lib/plantuml/detect";
+import type { FragmentKind } from "./lib/plantuml/sequenceEdits";
 import type { StylePrefs } from "./lib/plantuml/style";
 import { getTemplates } from "./lib/plantuml/templates";
 import { resolveLang, setLang, urlLang, type LangSetting, type MessageKey } from "./lib/i18n";
@@ -17,10 +18,22 @@ export const MODES: Array<{ mode: Mode; label: MessageKey; shortcut: string }> =
   { mode: "visual", label: "mode.visual", shortcut: "Ctrl+4" },
 ];
 
+/**
+ * Drawing tool. A tool picked with one click draws once and then returns to
+ * selection; `sticky` (double-click on the palette) keeps it for several drawings.
+ */
 export type Tool =
   | { kind: "select" }
-  | { kind: "relation"; relation: RelationType; from?: string }
-  | { kind: "message"; arrow: string };
+  | { kind: "relation"; relation: RelationType; from?: string; sticky?: boolean }
+  | { kind: "message"; arrow: string; sticky?: boolean };
+
+/** A palette part being dragged onto the diagram (placed where it is dropped). */
+export type PlaceItem =
+  | { kind: "participant"; participant: string; label: string }
+  | { kind: "entity"; keyword: string; base: string; label: string }
+  | { kind: "package"; label: string }
+  | { kind: "fragment"; fragment: FragmentKind; label: string }
+  | { kind: "note"; label: string };
 
 export interface RenderState {
   svg: string;
@@ -50,6 +63,12 @@ export interface Settings {
   skippedVersion: string;
   /** UI language ("auto": Japanese if the OS/browser is Japanese, otherwise English). */
   language: LangSetting;
+  /** Mode used last time: the app starts in it. */
+  lastMode: Mode;
+  /** Finished steps per tutorial (indexes). */
+  tutorialProgress: Record<string, number[]>;
+  /** The tutorial list was shown once on first launch. */
+  tutorialIntroShown: boolean;
 }
 
 const SETTINGS_KEY = "trellis.settings";
@@ -66,6 +85,9 @@ const DEFAULT_SETTINGS: Settings = {
   checkUpdates: true,
   skippedVersion: "",
   language: "auto",
+  lastMode: "split",
+  tutorialProgress: {},
+  tutorialIntroShown: false,
 };
 
 function loadSettings(): Settings {
@@ -116,18 +138,25 @@ interface AppState {
   /** All selected items, including the primary one (Ctrl+click / marquee). */
   multi: Selection[];
   tool: Tool;
+  /** Palette part being dragged onto the diagram. */
+  placing: PlaceItem | null;
   zoom: number;
   fitToken: number;
   renderToken: number;
   /** Selection key whose name field should receive focus once (right after adding it). */
   pendingFocus: string | null;
+  /** A line that was just drawn: its label editor opens once it is on the diagram. */
+  pendingLabel: Selection | null;
   /** Palette diagram type chosen by the user (null: follow the detected type). */
   paletteType: DiagramType | null;
   docs: DocTab[];
   activeDocId: string;
   sidePanel: "inspector" | "style";
   stylePanelOpen: boolean;
-  dialog: null | "new" | "settings" | "help";
+  dialog: null | "new" | "settings" | "help" | "tutorials";
+  /** Tutorial being done on the diagram (the small guide card), and which tutorial the list page shows. */
+  coach: { id: string; step: number } | null;
+  tutorialPage: string | null;
   settings: Settings;
   recent: string[];
   toasts: Toast[];
@@ -141,15 +170,19 @@ interface AppState {
   toggleSelect: (s: Selection) => void;
   setMulti: (list: Selection[]) => void;
   setTool: (t: Tool) => void;
+  setPlacing: (p: PlaceItem | null) => void;
   setZoom: (z: number) => void;
   requestFit: () => void;
   bumpRender: () => void;
   requestFocus: (key: string) => void;
   consumeFocus: () => void;
+  setPendingLabel: (s: Selection | null) => void;
   setPaletteType: (t: DiagramType | null) => void;
   setSidePanel: (p: "inspector" | "style") => void;
   toggleStylePanel: () => void;
   setDialog: (d: AppState["dialog"]) => void;
+  setCoach: (c: AppState["coach"]) => void;
+  openTutorials: (id?: string | null) => void;
   setFile: (path: string | null, saved: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setStylePref: (type: DiagramType, key: string, value: string) => void;
@@ -160,11 +193,13 @@ interface AppState {
 }
 
 let toastId = 0;
+const isMode = (m: unknown): m is Mode => m === "preview" || m === "split" || m === "code" || m === "visual";
+const initialSettings = loadSettings();
+/** `?mode=` (tests, screenshots) wins; otherwise the mode used last time. */
 const initialMode = ((): Mode => {
   const m = new URLSearchParams(window.location.search).get("mode");
-  return m === "preview" || m === "split" || m === "code" || m === "visual" ? m : "split";
+  return isMode(m) ? m : isMode(initialSettings.lastMode) ? initialSettings.lastMode : "split";
 })();
-const initialSettings = loadSettings();
 // `?lang=ja|en` (tests, screenshots) wins over the setting for this session.
 setLang(urlLang() ?? resolveLang(initialSettings.language));
 const initialSource = getTemplates().find((t) => t.id === "class")!.source;
@@ -189,21 +224,28 @@ export const useApp = create<AppState>((set, get) => ({
   selection: null,
   multi: [],
   tool: { kind: "select" },
+  placing: null,
   zoom: 1,
   fitToken: 0,
   renderToken: 0,
   pendingFocus: null,
+  pendingLabel: null,
   paletteType: null,
   docs: [{ id: "doc-1", path: null, source: initialSource, savedSource: initialSource, activeBlock: 0, zoom: 1, untitled: 1 }],
   activeDocId: "doc-1",
   sidePanel: "inspector",
   stylePanelOpen: false,
   dialog: null,
+  coach: null,
+  tutorialPage: null,
   settings: initialSettings,
   recent: loadRecent(),
   toasts: [],
 
-  setMode: (mode) => set({ mode, tool: { kind: "select" } }),
+  setMode: (mode) => {
+    set({ mode, tool: { kind: "select" } });
+    if (get().settings.lastMode !== mode) get().updateSettings({ lastMode: mode });
+  },
   setSource: (source) => set({ source }),
   setCursorLine: (cursorLine) => set({ cursorLine }),
   setActiveBlock: (activeBlock) =>
@@ -218,15 +260,19 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setMulti: (multi) => set({ multi, selection: multi[multi.length - 1] ?? null }),
   setTool: (tool) => set({ tool }),
+  setPlacing: (placing) => set({ placing }),
   setZoom: (zoom) => set({ zoom: Math.min(8, Math.max(0.1, zoom)) }),
   requestFit: () => set({ fitToken: get().fitToken + 1 }),
   bumpRender: () => set({ renderToken: get().renderToken + 1 }),
   requestFocus: (pendingFocus) => set({ pendingFocus }),
   consumeFocus: () => set({ pendingFocus: null }),
+  setPendingLabel: (pendingLabel) => set({ pendingLabel }),
   setPaletteType: (paletteType) => set({ paletteType }),
   setSidePanel: (sidePanel) => set({ sidePanel }),
   toggleStylePanel: () => set({ stylePanelOpen: !get().stylePanelOpen }),
   setDialog: (dialog) => set({ dialog }),
+  setCoach: (coach) => set({ coach }),
+  openTutorials: (id = null) => set({ dialog: "tutorials", tutorialPage: id }),
   setFile: (filePath, savedSource) => set({ filePath, savedSource }),
   updateSettings: (patch) => {
     const settings = { ...get().settings, ...patch };

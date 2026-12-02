@@ -2,12 +2,14 @@
  * Sequence-diagram canvas interactions:
  *  - drawing a message inserts it at the height where it was drawn,
  *  - moving a message previews it as a provisional arrow between its participants,
- *  - the ends of a message carry ● handles that re-attach it to another participant.
+ *  - the ends of a message carry ● handles that re-attach it to another participant,
+ *  - hovering a lifeline shows a connection point at the pointer's height: drag it to
+ *    another lifeline to add a message at that height (no palette tool needed).
  */
 import { t } from "../lib/i18n";
-import { commit } from "../lib/actions";
+import { commit, commitAndLabel } from "../lib/actions";
 import type { Selection } from "../lib/plantuml/lineEdits";
-import { addMessageAt, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
+import { addMessageAt, moveMessagesToSlot, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
 import type { Message, SequenceModel } from "../lib/plantuml/sequenceModel";
 import type { ConnectSpec, DragSpec, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
 
@@ -115,7 +117,7 @@ export function sequenceConnect(model: SequenceModel, lines: string[], arrow: st
         arrowYs(ctx, model.messages).map((x) => x.y),
         start.y,
       );
-      commit(addMessageAt(model, from.id, target.id, arrow, slot, lines));
+      commitAndLabel(addMessageAt(model, from.id, target.id, arrow, slot, lines));
     },
   };
 }
@@ -150,12 +152,70 @@ export function sequenceMessageDrag(model: SequenceModel, lines: string[]): Pick
   };
 }
 
-/** ● handles on both ends of a message: drag sideways to re-attach. */
-export function sequenceHandles(model: SequenceModel): HandleSpec {
+/** Preview of several selected messages moved together: one provisional arrow per message, stacked at the slot. */
+export function sequenceMessagesPreview(model: SequenceModel, messageLines: number[], p: { x: number; y: number }, ctx: PreviewCtx): DropIndicator | null {
+  const set = new Set(messageLines);
+  const moving = model.messages.filter((m) => set.has(m.line));
+  if (!moving.length) return null;
+  const ys = arrowYs(
+    ctx,
+    model.messages.filter((m) => !set.has(m.line)),
+  ).map((x) => x.y);
+  const y0 = slotY(ys, slotFromY(ys, p.y), p.y);
+  const items = moving
+    .map((m, i) => {
+      const g = arrowGeom(ctx, m);
+      if (!g) return null;
+      const a = provisional(model, m.from, m.to, g.fromX, g.toX, y0 + i * 18, m.kind === "return" ? "--" : m.arrow, m.label);
+      return a.kind === "arrow" ? { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, dashed: a.dashed, self: a.self, label: a.label } : null;
+    })
+    .filter((a): a is NonNullable<typeof a> => !!a);
+  return items.length ? { kind: "arrows", items, label: t("drag.items", { count: moving.length }) } : null;
+}
+
+/** Several selected messages moved together to the height p.y (slot among the others). */
+export function sequenceMessagesMove(model: SequenceModel, lines: string[], messageLines: number[], p: { x: number; y: number }, ctx: PreviewCtx) {
+  const set = new Set(messageLines);
+  const moving = model.messages.filter((m) => set.has(m.line));
+  if (!moving.length) return null;
+  const ys = arrowYs(
+    ctx,
+    model.messages.filter((m) => !set.has(m.line)),
+  ).map((x) => x.y);
+  return moveMessagesToSlot(model, lines, moving, slotFromY(ys, p.y));
+}
+
+/** ● handles on both ends of a message (drag sideways to re-attach) and connection points on participants. */
+export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSpec {
   const special = (id: string) => id === "[" || id === "]" || id === "?";
   const find = (s: Selection) => (s.type === "message" ? model.messages.find((x) => x.line === s.line && x.kind === "message") : undefined);
+  const participantOf = (s: Selection) => (s.type === "participant" ? model.participants.find((p) => p.id === s.id) : undefined);
+  /** The point's id carries the height it was grabbed at (`msg@240`). */
+  const heightOf = (handle: string) => Number(handle.slice(4));
+  /** New message from `from` at height y, dropped at p: to the nearest lifeline. */
+  const newMessage = (from: string, y: number, p: { x: number; y: number }, ctx: PreviewCtx) => {
+    const x1 = lifelineX(ctx, from);
+    const target = nearestParticipant(ctx, model, p.x);
+    if (x1 === null || !target) return null;
+    // Above the first arrow / below the last one the message still lands in a valid slot.
+    const ys = arrowYs(ctx, model.messages).map((x) => x.y);
+    return { x1, target, y, slot: slotFromY(ys, y) };
+  };
   return {
+    followsPointer: (s) => s.type === "participant",
     handlesFor: (s, ctx): Handle[] => {
+      const part = participantOf(s);
+      if (part) {
+        // Only on the dashed lifeline (not the head / foot boxes), at the pointer's height.
+        const p = ctx.pointer;
+        const el = ctx.under?.el;
+        if (!p || !el || el.closest("g.participant-head, g.participant-tail")) return [];
+        const life = [...ctx.rectsOf(`participant:${part.id}`)].sort((a, b) => b.h - a.h)[0];
+        const x = lifelineX(ctx, part.id);
+        if (!life || x === null) return [];
+        const y = Math.round(Math.min(Math.max(p.y, life.y), life.y + life.h));
+        return [{ id: `msg@${y}`, x, y, title: t("handle.newMessage"), variant: "connect" }];
+      }
       const m = find(s);
       if (!m || special(m.from) || special(m.to)) return [];
       const g = arrowGeom(ctx, m);
@@ -166,6 +226,11 @@ export function sequenceHandles(model: SequenceModel): HandleSpec {
       ];
     },
     preview: (s, handle, p, ctx) => {
+      const part = participantOf(s);
+      if (part) {
+        const n = newMessage(part.id, heightOf(handle), p, ctx);
+        return n ? provisional(model, part.id, n.target.id, n.x1, n.target.x, n.y, "->", "") : null;
+      }
       const m = find(s);
       const g = m && arrowGeom(ctx, m);
       const target = nearestParticipant(ctx, model, p.x);
@@ -177,6 +242,12 @@ export function sequenceHandles(model: SequenceModel): HandleSpec {
       return provisional(model, from, to, fromX, toX, g.self ? g.y1 : g.y1, m.arrow, `${displayOf(model, from)} → ${displayOf(model, to)}`);
     },
     drop: (s, handle, p, ctx) => {
+      const part = participantOf(s);
+      if (part) {
+        const n = newMessage(part.id, heightOf(handle), p, ctx);
+        if (n) commitAndLabel(addMessageAt(model, part.id, n.target.id, "->", n.slot, lines));
+        return;
+      }
       const m = find(s);
       const target = nearestParticipant(ctx, model, p.x);
       if (!m || !target) return;

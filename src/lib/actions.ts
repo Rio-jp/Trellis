@@ -23,6 +23,12 @@ export function commit(result: EditResult) {
   if (result.edits.length) applyEdit(result);
 }
 
+/** Draws a relation / message and opens its label editor on the diagram right away. */
+export function commitAndLabel(result: EditResult) {
+  commit(result);
+  if (result.edits.length && result.select) useApp.getState().setPendingLabel(result.select);
+}
+
 /** Adds an element and puts the caret in its name field once. */
 export function commitAndFocus(result: EditResult) {
   commit(result);

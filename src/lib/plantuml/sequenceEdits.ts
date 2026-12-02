@@ -1,6 +1,6 @@
-import type { EditResult, LineEdit } from "./lineEdits";
+import type { EditResult, LineEdit, Selection } from "./lineEdits";
 import { localized, t } from "../i18n";
-import { escapeRegExp, formatNameDecl, quoteName, renameInLine, uniqueName, unquote, type NameDecl } from "./names";
+import { escapeRegExp, formatNameDecl, parseNameDecl, quoteName, renameInLine, uniqueName, unquote, type NameDecl } from "./names";
 import { updateNote } from "./notes";
 import { boxOf, type Fragment, type Message, type Participant, type SeqBox, type SequenceModel } from "./sequenceModel";
 
@@ -270,6 +270,31 @@ export function moveParticipantTo(model: SequenceModel, p: Participant, index: n
   return { edits, select: { type: "participant", id: p.id } };
 }
 
+/**
+ * Adds a participant at display position `index` (e.g. where it was dropped).
+ * `box` decides its box; by default it joins the box both neighbours are in.
+ */
+export function addParticipantAt(model: SequenceModel, kind: string, baseName: string, index: number, box?: SeqBox | null): EditResult {
+  const base = baseName.replace(/[^\p{L}\p{N}_]/gu, "") || "Participant";
+  const name = uniqueName(base, model.participants.map((p) => p.id));
+  const target = Math.max(0, Math.min(index, model.participants.length));
+  if (target >= model.participants.length && box === undefined) return addParticipant(model, kind, baseName);
+  const p: Participant = { id: name, display: name, kind, decl: parseNameDecl(quoteName(name)), line: -1, firstLine: -1, implicit: false, indent: "" };
+  const order = [...model.participants.slice(0, target), p, ...model.participants.slice(target)];
+  let next: SeqBox | null;
+  if (box !== undefined) next = box;
+  else {
+    const left = order[target - 1] ? boxOf(model, order[target - 1]) : null;
+    const right = order[target + 1] ? boxOf(model, order[target + 1]) : null;
+    next = left && left === right ? left : null;
+  }
+  const { edits } = writeDeclarations(
+    model,
+    order.map((q) => ({ p: q, box: q === p ? next : boxOf(model, q) })),
+  );
+  return { edits, select: { type: "participant", id: name } };
+}
+
 /** Moves a message so that it becomes the `index`-th message (0-based, among the others). */
 export function moveMessageTo(model: SequenceModel, lines: string[], m: Message, index: number): EditResult {
   const rest = model.messages.filter((x) => x !== m);
@@ -388,6 +413,43 @@ export function moveMessageToSlot(model: SequenceModel, lines: string[], m: Mess
   };
 }
 
+/** Moves several messages together (in their order) to a slot among the other messages. */
+export function moveMessagesToSlot(model: SequenceModel, lines: string[], ms: Message[], slot: MessageSlot): EditResult & { selectAll: Selection[] } {
+  const moving = [...ms].sort((a, b) => a.line - b.line);
+  const set = new Set(moving);
+  const others = model.messages.filter((x) => !set.has(x));
+  const before = slotInsertLine(model, others, slot, lines);
+  const neighbour = slot.before ? others[slot.index] : others[slot.index - 1];
+  const indent = neighbour ? /^\s*/.exec(lines[neighbour.line] ?? "")?.[0] ?? "" : /^\s*/.exec(lines[moving[0].line] ?? "")?.[0] ?? "";
+  const first = before - moving.filter((m) => m.line < before).length;
+  // Already there (a contiguous block dropped onto itself).
+  const contiguous = moving.every((m, i) => i === 0 || m.line === moving[i - 1].line + 1);
+  if (contiguous && first === moving[0].line) return { edits: [], selectAll: [] };
+  const selectAll: Selection[] = moving.map((_, i) => ({ type: "message", line: first + i }));
+  return {
+    edits: [
+      ...moving.map((m): LineEdit => ({ kind: "delete", line: m.line, endLine: m.line })),
+      { kind: "insert", before, lines: moving.map((m) => indent + (lines[m.line] ?? "").trimStart()) },
+    ],
+    select: selectAll[selectAll.length - 1],
+    selectAll,
+  };
+}
+
+/** Moves several participants together (in their display order) to position `index` among the others. */
+export function moveParticipantsTo(model: SequenceModel, ps: Participant[], index: number, box?: SeqBox | null): EditResult {
+  const moving = model.participants.filter((p) => ps.includes(p));
+  const rest = model.participants.filter((p) => !ps.includes(p));
+  const target = Math.max(0, Math.min(index, rest.length));
+  const order = [...rest.slice(0, target), ...moving, ...rest.slice(target)];
+  if (box === undefined && order.every((q, i) => q === model.participants[i])) return { edits: [] };
+  const { edits } = writeDeclarations(
+    model,
+    order.map((q) => ({ p: q, box: moving.includes(q) && box !== undefined ? box : boxOf(model, q) })),
+  );
+  return { edits, select: { type: "participant", id: moving[moving.length - 1].id } };
+}
+
 /**
  * Expands a line range so it never cuts a fragment (`alt ... end`) in half:
  * a fragment that starts or ends inside the range is included completely.
@@ -417,6 +479,14 @@ export function wrapMessages(model: SequenceModel, lines: string[], messageLines
   if (!messageLines.length) return { edits: [] };
   const [from, to] = fragmentSafeRange(model, Math.min(...messageLines), Math.max(...messageLines));
   return wrapInFragment(lines, from, to, kind, label);
+}
+
+/** A new combined fragment around one message (alt / par get a second branch). */
+export function fragmentSkeleton(kind: FragmentKind, a: string, b: string): string[] {
+  if (kind === "alt" || kind === "par") {
+    return [`${kind} ${t("src.condition")}`, `  ${a} -> ${b} : ${t("src.fragmentStep1")}`, `else ${t("src.else")}`, `  ${a} -> ${b} : ${t("src.fragmentStep2")}`, "end"];
+  }
+  return [`${kind} ${kind === "loop" ? t("src.loopCondition") : t("src.condition")}`, `  ${a} -> ${b} : ${t("src.fragmentStep")}`, "end"];
 }
 
 /** Default label written after the fragment keyword (in the UI language). */

@@ -6,7 +6,7 @@ import { findBlocks } from "./blocks";
 import { deleteMany } from "./batch";
 import { addBox, addParticipantToBox, boxAt, boxMembers, moveToBox, unwrapBox, updateBox, wrapInBox } from "./boxEdits";
 import { applyLineEditsToText, type EditResult } from "./lineEdits";
-import { moveParticipant, moveParticipantTo } from "./sequenceEdits";
+import { addParticipantAt, fragmentSkeleton, moveMessagesToSlot, moveParticipant, moveParticipantsTo, moveParticipantTo } from "./sequenceEdits";
 import { boxOf, parseSequenceModel } from "./sequenceModel";
 import { buildHitMap, sanitizeSvg } from "./svgMap";
 
@@ -96,3 +96,58 @@ describe("sequence boxes", () => {
     expect(map.targets.has(rect)).toBe(false);
   });
 });
+
+describe("adding a participant where it is dropped", () => {
+  const order = (src: string) => model(src).participants.map((p) => p.id);
+
+  it("goes in at the dropped position, joining the group it lands in", () => {
+    const m = model();
+    // Between 利用者 and the first group member: outside the group.
+    const first = apply(addParticipantAt(m, "participant", "参加者", 1));
+    expect(order(first)).toEqual(["利用者", "参加者", "注文サービス", "Stock", "DB"]);
+    expect(boxOf(model(first), part(model(first), "参加者"))).toBeNull();
+    // Between two members of 業務層: inside it.
+    const inside = apply(addParticipantAt(m, "control", "制御", 2));
+    expect(order(inside)).toEqual(["利用者", "注文サービス", "制御", "Stock", "DB"]);
+    expect(boxOf(model(inside), part(model(inside), "制御"))?.title).toBe("業務層");
+    expect(inside).toContain("  control 制御");
+    // Explicit group (dropped inside the インフラ frame).
+    const infra = apply(addParticipantAt(m, "database", "DB", 5, m.boxes[1]));
+    expect(boxOf(model(infra), part(model(infra), "DB2"))?.title).toBe("インフラ");
+  });
+
+  it("is appended like a click when dropped after the last participant", () => {
+    const m = model();
+    expect(order(apply(addParticipantAt(m, "actor", "アクター", 9)))).toEqual(["利用者", "注文サービス", "Stock", "DB", "アクター"]);
+  });
+
+  it("builds fragment skeletons with two branches for alt / par", () => {
+    expect(fragmentSkeleton("loop", "A", "B")).toHaveLength(3);
+    expect(fragmentSkeleton("alt", "A", "B").filter((l) => l.startsWith("else"))).toHaveLength(1);
+  });
+});
+
+describe("moving several selected items together", () => {
+  it("moves participants as a block, keeping their order", () => {
+    const m = model();
+    // Dropped at the right end, outside every group (Stock leaves 業務層).
+    const out = apply(moveParticipantsTo(m, [part(m, "利用者"), part(m, "Stock")], 4, null));
+    expect(model(out).participants.map((p) => p.id)).toEqual(["注文サービス", "DB", "利用者", "Stock"]);
+    // Without a group given, each keeps its group (members of a group stay together).
+    const kept = apply(moveParticipantsTo(m, [part(m, "利用者")], 4));
+    expect(model(kept).participants.map((p) => p.id)).toEqual(["注文サービス", "Stock", "DB", "利用者"]);
+  });
+
+  it("moves messages as a block to a slot among the others", () => {
+    const m = model();
+    const lines = SRC.split("\n");
+    // 注文 and 引当 go after 更新 (the only other message).
+    const r = moveMessagesToSlot(m, lines, m.messages.slice(0, 2), { index: 1, before: false });
+    const out = apply(r);
+    expect(model(out).messages.map((x) => x.label)).toEqual(["更新", "注文", "引当"]);
+    expect(r.selectAll.map((x) => (x as { line: number }).line).map((l) => out.split("\n")[l])).toEqual(["利用者 -> 注文サービス : 注文", "注文サービス -> Stock : 引当"]);
+    // Dropped where they already are: nothing changes.
+    expect(moveMessagesToSlot(m, lines, m.messages.slice(0, 2), { index: 0, before: true }).edits).toEqual([]);
+  });
+});
+

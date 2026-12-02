@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { blurEditor } from "../lib/editorBridge";
 import type { Selection } from "../lib/plantuml/lineEdits";
 import { hitTest, sanitizeSvg, selectionKey, type HitMap } from "../lib/plantuml/svgMap";
-import { useApp } from "../store";
+import { useApp, type PlaceItem } from "../store";
 
 export interface Hit {
   el: Element;
@@ -25,6 +25,8 @@ export interface PreviewCtx {
   /** SVG elements mapped to the given selection key. */
   elsOf: (key: string) => Element[];
   under: Hit | null;
+  /** Pointer position while hovering (handles that follow the pointer). */
+  pointer?: { x: number; y: number };
   paper: CanvasRect;
   /** Converts a client (screen) point to canvas coordinates. */
   toCanvas: (clientX: number, clientY: number) => { x: number; y: number };
@@ -34,7 +36,9 @@ export type DropIndicator =
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; label?: string }
   /** A provisional message/arrow drawn where the item would end up. */
   | { kind: "arrow"; x1: number; y1: number; x2: number; y2: number; label?: string; dashed?: boolean; self?: boolean }
-  | { kind: "box"; x: number; y: number; w: number; h: number; label?: string };
+  | { kind: "box"; x: number; y: number; w: number; h: number; label?: string }
+  /** Several provisional arrows (e.g. selected messages moved together). */
+  | { kind: "arrows"; items: Array<{ x1: number; y1: number; x2: number; y2: number; dashed?: boolean; self?: boolean; label?: string }>; label?: string };
 
 export interface Handle {
   id: string;
@@ -48,6 +52,8 @@ export interface Handle {
 /** Grab handles shown on a hovered/selected item (e.g. both ends of a message). */
 export interface HandleSpec {
   handlesFor: (sel: Selection, ctx: PreviewCtx) => Handle[];
+  /** Handles of this item move with the pointer (recomputed on every move while hovering). */
+  followsPointer?: (sel: Selection) => boolean;
   preview: (sel: Selection, handleId: string, p: { x: number; y: number }, ctx: PreviewCtx) => DropIndicator | null;
   drop: (sel: Selection, handleId: string, p: { x: number; y: number }, ctx: PreviewCtx) => void;
 }
@@ -60,8 +66,17 @@ export interface ConnectSpec {
   onConnect: (from: Selection, to: Selection | null, start: { x: number; y: number }, end: { x: number; y: number }, ctx: PreviewCtx) => void;
 }
 
+/** A palette part dragged onto the diagram: where it would land, and adding it there. */
+export interface PlaceSpec {
+  preview: (item: PlaceItem, p: { x: number; y: number }, ctx: PreviewCtx) => DropIndicator | null;
+  drop: (item: PlaceItem, p: { x: number; y: number }, ctx: PreviewCtx) => void;
+}
+
 export interface DragSpec {
-  canDrag: (sel: Selection) => boolean;
+  /** `el`: the pressed element (e.g. only the head of a participant can be dragged). */
+  canDrag: (sel: Selection, el?: Element) => boolean;
+  /** Label of the drag ghost (e.g. "3 items"); defaults to the pressed element's text. */
+  ghostText?: (sel: Selection, el: Element) => string;
   /** Computes where the item would land; null means "no valid drop here". */
   preview: (sel: Selection, p: { x: number; y: number }, ctx: PreviewCtx) => DropIndicator | null;
   drop: (sel: Selection, p: { x: number; y: number }, ctx: PreviewCtx) => void;
@@ -77,6 +92,8 @@ interface Props {
   onHit?: (hit: Hit | null, opts: { additive: boolean }) => void;
   onMarquee?: (sels: Selection[], additive: boolean) => void;
   onDoubleHit?: (hit: Hit, canvas: HTMLElement) => void;
+  /** Double-click on empty space of the diagram (canvas coordinates). */
+  onDoubleEmpty?: (p: { x: number; y: number }, ctx: PreviewCtx) => void;
   onContext?: (hit: Hit | null, clientX: number, clientY: number, ctx: PreviewCtx, point: { x: number; y: number }) => void;
   connect?: ConnectSpec | null;
   /** Item the connection starts from, without a first click (e.g. chosen from a menu). */
@@ -85,6 +102,8 @@ interface Props {
   /** Item whose handles stay visible while not hovered (the selection). */
   handleFallback?: Selection | null;
   drag?: DragSpec | null;
+  /** Palette parts dropped on the diagram (the part being dragged is `placing` in the store). */
+  place?: PlaceSpec | null;
   /** Selection types that can be hit anywhere inside their bounding box. */
   bandHitTypes?: Selection["type"][];
   overlay?: ReactNode;
@@ -123,6 +142,7 @@ export function Preview(props: Props) {
   const connectStart = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [handleOwner, setHandleOwner] = useState<Selection | null>(null);
   const [handleList, setHandleList] = useState<Handle[]>([]);
+  const hoverCtx = useRef<PreviewCtx | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const spaceDown = useRef(false);
   /** Fit the next svg(s) that arrive before this time (document just opened). */
@@ -202,9 +222,51 @@ export function Preview(props: Props) {
       setHandleList([]);
       return;
     }
-    setHandleList(props.handles.handlesFor(owner, ctxFor(null)));
+    // The hovered item keeps the hover context (pointer position for handles that follow it).
+    const hovered = handleOwner && owner === handleOwner && hoverCtx.current ? hoverCtx.current : ctxFor(null);
+    setHandleList(props.handles.handlesFor(owner, hovered));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerKey, mapVersion, zoom, props.handles]);
+
+  // A part dragged from the palette: the pointer is captured by the palette, so follow it on the window.
+  const placing = useApp((s) => s.placing);
+  useEffect(() => {
+    const place = props.place;
+    if (!placing || !place) return;
+    const over = (e: PointerEvent) => {
+      const r = scrollRef.current?.getBoundingClientRect();
+      return !!r && !!mapRef.current && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    };
+    const at = (e: PointerEvent) => ({ p: toCanvas(e.clientX, e.clientY), ctx: ctxFor(hitAt(document.elementFromPoint(e.clientX, e.clientY), e)) });
+    const move = (e: PointerEvent) => {
+      if (!over(e)) {
+        setGhost(null);
+        return setIndicator(null);
+      }
+      const { p, ctx } = at(e);
+      setIndicator(place.preview(placing, p, ctx));
+      // On the diagram the ghost also says where the part will go.
+      setGhost({ x: p.x, y: p.y, text: `+ ${placing.label}` });
+    };
+    const up = (e: PointerEvent) => {
+      if (over(e)) {
+        const { p, ctx } = at(e);
+        place.drop(placing, p, ctx);
+      }
+      setIndicator(null);
+      setGhost(null);
+      useApp.getState().setPlacing(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setIndicator(null);
+      setGhost(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placing, props.place]);
 
   const startHandle = (h: Handle) => (e: React.PointerEvent) => {
     const owner = handleOwner ?? props.handleFallback;
@@ -387,8 +449,12 @@ export function Preview(props: Props) {
     if ((under as HTMLElement | null)?.closest?.(".grab-handle")) return; // keep handles while on them
     const hit = hitAt(under, { clientX, clientY });
     if (props.handles) {
-      const owner = hit && props.handles.handlesFor(hit.sel, ctxFor(hit)).length ? hit.sel : null;
+      const ctx = { ...ctxFor(hit), pointer: toCanvas(clientX, clientY) };
+      hoverCtx.current = ctx;
+      const list = hit ? props.handles.handlesFor(hit.sel, ctx) : [];
+      const owner = list.length && hit ? hit.sel : null;
       setHandleOwner((cur) => (cur && owner && selectionKey(cur) === selectionKey(owner)) || cur === owner ? cur : owner);
+      if (owner && props.handles.followsPointer?.(owner)) setHandleList(list);
     }
     const els = hit ? mapRef.current.byKey.get(selectionKey(hit.sel)) ?? [hit.el] : [];
     if (els[0] !== hoverRef.current[0]) {
@@ -431,11 +497,15 @@ export function Preview(props: Props) {
         break;
       case "press": {
         if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) <= DRAG_THRESHOLD) break;
-        if (props.drag?.canDrag(g.hit.sel)) {
+        if (props.drag?.canDrag(g.hit.sel, g.hit.el)) {
           gesture.current = { kind: "drag", hit: g.hit };
           clearHover();
-          (mapRef.current?.byKey.get(selectionKey(g.hit.sel)) ?? [g.hit.el]).forEach((el) => el.classList.add("tr-dragging"));
-          setGhost({ x: p.x, y: p.y, text: (g.hit.el.textContent ?? "").trim().slice(0, 40) });
+          // Part of a multi-selection: the whole selection moves (and is shown moving).
+          const key = selectionKey(g.hit.sel);
+          const keys = props.selectedKeys.length > 1 && props.selectedKeys.includes(key) ? props.selectedKeys : [key];
+          keys.forEach((k) => (mapRef.current?.byKey.get(k) ?? (k === key ? [g.hit.el] : [])).forEach((el) => el.classList.add("tr-dragging")));
+          const text = props.drag.ghostText?.(g.hit.sel, g.hit.el) ?? (g.hit.el.textContent ?? "").trim().slice(0, 40);
+          setGhost({ x: p.x, y: p.y, text });
         } else {
           g.moved = true;
         }
@@ -520,9 +590,15 @@ export function Preview(props: Props) {
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    if (!props.interactive || !props.onDoubleHit) return;
+    if (!props.interactive || !mapRef.current) return;
     const hit = hitAt(document.elementFromPoint(e.clientX, e.clientY), e);
-    if (hit && canvasRef.current) props.onDoubleHit(hit, canvasRef.current);
+    if (hit && canvasRef.current) props.onDoubleHit?.(hit, canvasRef.current);
+    else if (!hit && props.onDoubleEmpty) {
+      // Only on the diagram itself, not the margin around it.
+      const ctx = ctxFor(null);
+      const p = toCanvas(e.clientX, e.clientY);
+      if (p.x >= ctx.paper.x && p.x <= ctx.paper.x + ctx.paper.w && p.y >= ctx.paper.y && p.y <= ctx.paper.y + ctx.paper.h) props.onDoubleEmpty(p, ctx);
+    }
   };
 
   return (
@@ -564,21 +640,8 @@ export function Preview(props: Props) {
               </g>
             )}
             {indicator?.kind === "box" && <rect className="drop-box" x={indicator.x} y={indicator.y} width={indicator.w} height={indicator.h} rx={4} />}
-            {indicator?.kind === "arrow" && (
-              <g className={`drop-arrow ${indicator.dashed ? "dashed" : ""}`}>
-                {indicator.self ? (
-                  <path d={`M${indicator.x1},${indicator.y1} h28 v14 h-28`} fill="none" markerEnd="url(#rb-arrow)" />
-                ) : (
-                  <line x1={indicator.x1} y1={indicator.y1} x2={indicator.x2} y2={indicator.y2} markerEnd="url(#rb-arrow)" />
-                )}
-                <circle cx={indicator.x1} cy={indicator.y1} r={3.5} />
-                {indicator.label && (
-                  <text x={indicator.self ? indicator.x1 + 34 : (indicator.x1 + indicator.x2) / 2} y={indicator.y1 - 6} textAnchor={indicator.self ? "start" : "middle"}>
-                    {indicator.label}
-                  </text>
-                )}
-              </g>
-            )}
+            {indicator?.kind === "arrow" && <ProvisionalArrow a={indicator} />}
+            {indicator?.kind === "arrows" && indicator.items.map((a, i) => <ProvisionalArrow key={i} a={a} />)}
           </svg>
         )}
         {props.interactive &&
@@ -586,7 +649,7 @@ export function Preview(props: Props) {
             <div key={h.id} className={`grab-handle ${h.variant ?? ""}`} title={h.title} style={{ left: h.x, top: h.y }} onPointerDown={startHandle(h)} />
           ))}
         {marqueeRect && <div className="marquee" style={{ left: marqueeRect.x, top: marqueeRect.y, width: marqueeRect.w, height: marqueeRect.h }} />}
-        {ghost && indicator?.kind !== "arrow" && (
+        {ghost && indicator?.kind !== "arrow" && indicator?.kind !== "arrows" && (
           <div className="drag-ghost" style={{ left: ghost.x + 14, top: ghost.y + 10 }}>
             {ghost.text}
             {indicator?.label && <span className="drag-ghost-hint">{indicator.label}</span>}
@@ -596,6 +659,21 @@ export function Preview(props: Props) {
       </div>
       {!props.svg && <div className="preview-empty">{props.emptyMessage}</div>}
     </div>
+  );
+}
+
+/** A provisional message / relation arrow while drawing or moving. */
+function ProvisionalArrow({ a }: { a: { x1: number; y1: number; x2: number; y2: number; dashed?: boolean; self?: boolean; label?: string } }) {
+  return (
+    <g className={`drop-arrow ${a.dashed ? "dashed" : ""}`}>
+      {a.self ? <path d={`M${a.x1},${a.y1} h28 v14 h-28`} fill="none" markerEnd="url(#rb-arrow)" /> : <line x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} markerEnd="url(#rb-arrow)" />}
+      <circle cx={a.x1} cy={a.y1} r={3.5} />
+      {a.label && (
+        <text x={a.self ? a.x1 + 34 : (a.x1 + a.x2) / 2} y={a.y1 - 6} textAnchor={a.self ? "start" : "middle"}>
+          {a.label}
+        </text>
+      )}
+    </g>
   );
 }
 

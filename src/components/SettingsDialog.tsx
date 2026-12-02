@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   FolderOpen,
+  GraduationCap,
   Keyboard,
   Languages,
   Minus,
@@ -384,6 +385,8 @@ const SHORTCUT_GROUPS: Array<{ title: MessageKey; items: Array<[string, MessageK
     items: [
       ["Ctrl+Z / Ctrl+Y", "shortcut.undo"],
       ["Delete", "shortcut.delete"],
+      ["Ctrl+C / Ctrl+X / Ctrl+V / Ctrl+D", "shortcut.clipboard"],
+      ["← → ↑ ↓", "shortcut.arrows"],
       ["shortcutKey.rename", "shortcut.rename"],
       ["Esc", "shortcut.esc"],
       ["Ctrl+Space", "shortcut.complete"],
@@ -422,6 +425,13 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
 
         {tab === "basics" && (
           <>
+            <button type="button" className="tut-entry" onClick={() => useApp.getState().openTutorials(null)}>
+              <GraduationCap size={18} />
+              <span>
+                <b>{t("tutorial.title")}</b>
+                <span>{t("tutorial.entry")}</span>
+              </span>
+            </button>
             <p className="help-intro">
               {t("help.intro").split("{trellis}").map((part, i) => (
                 <span key={i}>
