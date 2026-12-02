@@ -2616,9 +2616,3 @@ code {
   height: auto !important;
   max-height: 100%;
 }
-
-/* Long press completed: the participant can now be dragged to reorder. */
-.preview-paper .tr-hold {
-  filter: drop-shadow(0 0 4px var(--accent)) drop-shadow(0 0 2px var(--accent));
-  cursor: grabbing;
-}

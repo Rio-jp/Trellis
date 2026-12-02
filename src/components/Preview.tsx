@@ -73,8 +73,6 @@ export interface PlaceSpec {
 export interface DragSpec {
   /** `el`: the pressed element (e.g. only the head of a participant can be dragged). */
   canDrag: (sel: Selection, el?: Element) => boolean;
-  /** Press-and-hold time before dragging starts (0 / undefined: at once). */
-  holdMs?: (sel: Selection, el?: Element) => number;
   /** Label of the drag ghost (e.g. "3 items"); defaults to the pressed element's text. */
   ghostText?: (sel: Selection, el: Element) => string;
   /** Computes where the item would land; null means "no valid drop here". */
@@ -116,7 +114,7 @@ const DRAG_THRESHOLD = 4;
 
 type Gesture =
   | { kind: "pan"; x: number; y: number; sl: number; st: number; moved: boolean }
-  | { kind: "press"; x: number; y: number; hit: Hit; moved: boolean; additive: boolean; held: boolean; timer?: number }
+  | { kind: "press"; x: number; y: number; hit: Hit; moved: boolean; additive: boolean }
   | { kind: "drag"; hit: Hit }
   | { kind: "marquee"; x0: number; y0: number; additive: boolean; moved: boolean }
   | { kind: "connect"; x: number; y: number; started: boolean; moved: boolean }
@@ -278,8 +276,6 @@ export function Preview(props: Props) {
     clearHover();
   };
 
-  const clearHold = () => document.querySelectorAll(".tr-hold").forEach((el) => el.classList.remove("tr-hold"));
-
   const clearHover = () => {
     hoverRef.current.forEach((el) => el.classList.remove("tr-hover"));
     hoverRef.current = [];
@@ -435,17 +431,7 @@ export function Preview(props: Props) {
       }
       gesture.current = { kind: "connect", x: e.clientX, y: e.clientY, started, moved: false };
     } else if (hit) {
-      const press: Extract<Gesture, { kind: "press" }> = { kind: "press", x: e.clientX, y: e.clientY, hit, moved: false, additive, held: false };
-      const hold = props.drag?.canDrag(hit.sel, hit.el) ? props.drag.holdMs?.(hit.sel, hit.el) ?? 0 : 0;
-      if (hold > 0) {
-        // Long press: the item lights up when it can be dragged.
-        press.timer = window.setTimeout(() => {
-          if (gesture.current !== press || press.moved) return;
-          press.held = true;
-          (mapRef.current?.byKey.get(selectionKey(hit.sel)) ?? [hit.el]).forEach((el) => el.classList.add("tr-hold"));
-        }, hold);
-      } else press.held = true;
-      gesture.current = press;
+      gesture.current = { kind: "press", x: e.clientX, y: e.clientY, hit, moved: false, additive };
     } else if (props.marquee) {
       const p = toCanvas(e.clientX, e.clientY);
       gesture.current = { kind: "marquee", x0: p.x, y0: p.y, additive, moved: false };
@@ -509,17 +495,14 @@ export function Preview(props: Props) {
         break;
       case "press": {
         if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) <= DRAG_THRESHOLD) break;
-        if (props.drag?.canDrag(g.hit.sel, g.hit.el) && g.held) {
+        if (props.drag?.canDrag(g.hit.sel, g.hit.el)) {
           gesture.current = { kind: "drag", hit: g.hit };
           clearHover();
-          clearHold();
           (mapRef.current?.byKey.get(selectionKey(g.hit.sel)) ?? [g.hit.el]).forEach((el) => el.classList.add("tr-dragging"));
           const text = props.drag.ghostText?.(g.hit.sel, g.hit.el) ?? (g.hit.el.textContent ?? "").trim().slice(0, 40);
           setGhost({ x: p.x, y: p.y, text });
         } else {
-          // Moved before the long press completed: not a drag (and not a click).
           g.moved = true;
-          if (g.timer) clearTimeout(g.timer);
         }
         break;
       }
@@ -576,8 +559,6 @@ export function Preview(props: Props) {
         return;
       }
       case "press":
-        if (g.timer) clearTimeout(g.timer);
-        clearHold();
         if (!g.moved) props.onHit?.(g.hit, { additive: g.additive });
         return;
       case "pan":

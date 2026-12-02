@@ -165,8 +165,6 @@ function dragGroup(s: Selection): Selection[] {
   return multi.length > 1 && multi.some((m) => selKey(m) === selKey(s)) ? multi : [s];
 }
 
-const LONG_PRESS_MS = 350;
-
 function makeDragSpec(info: DiagramInfo): DragSpec | null {
   const model = info.model;
   if (!model) return null;
@@ -204,9 +202,8 @@ function makeDragSpec(info: DiagramInfo): DragSpec | null {
     };
 
     return {
-      // Participants are moved by their head / foot box after a long press; messages at once.
+      // Participants are moved by their head / foot box (the dashed lifeline draws messages).
       canDrag: (s, el) => s.type === "message" || (s.type === "participant" && !!el?.closest("g.participant-head, g.participant-tail")),
-      holdMs: (s) => (s.type === "participant" ? LONG_PRESS_MS : 0),
       ghostText,
       preview: (s, p, ctx) => {
         if (s.type === "participant") {

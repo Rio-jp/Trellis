@@ -227,7 +227,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         id: "reorder",
         title: L("ドラッグで順番を変える", "Drag to reorder"),
-        body: L("メッセージを上下にドラッグすると順番が変わります（Ctrl+クリックで複数選べば、まとめて動きます）。参加者は先頭か末尾の箱を長押ししてから左右へドラッグします。", "Drag a message up or down to change its order (Ctrl+click several to move them together). To reorder participants, press and hold their head or foot box, then drag sideways."),
+        body: L("メッセージを上下にドラッグすると順番が変わります（Ctrl+クリックで複数選べば、まとめて動きます）。参加者は先頭か末尾の箱を左右へドラッグします。", "Drag a message up or down to change its order (Ctrl+click several to move them together). Drag a participant's head or foot box sideways to reorder it."),
         keys: [L("ドラッグ", "Drag")],
         media: L("@startuml\nA -> B : 2番目だった\nA -> B : 1番目だった\n@enduml", "@startuml\nA -> B : was second\nA -> B : was first\n@enduml"),
         done: sameCountChanged("messages"),

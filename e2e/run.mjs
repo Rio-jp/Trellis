@@ -61,16 +61,13 @@ const entityCenter = (name) =>
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, top: r.top, left: r.left };
   }, name);
-const drag = async (from, to, steps = 12, holdMs = 0) => {
+const drag = async (from, to, steps = 12) => {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
   for (let i = 1; i <= steps; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
   await new Promise((r) => setTimeout(r, 80));
   await page.mouse.up();
 };
-/** Participants are reordered by a long press on their head / foot, then a drag. */
-const holdDrag = (from, to, steps = 12) => drag(from, to, steps, 500);
 
 // ------------------------------------------------------------- class diagram
 await waitRender();
@@ -217,14 +214,10 @@ await waitRender();
 check("new tab opened", (await state(() => window.__trellis.useApp.getState().docs.length)) === 2);
 await shot("06-sequence");
 
-// Drag participant DB to the first position: a quick drag does nothing, a long press moves it.
+// Drag participant DB (by its head) to the first position.
 const dbHead = await centerOf(".preview-paper g.participant-head", "DB");
 const userHead = await centerOf(".preview-paper g.participant-head", "利用者");
-const beforeQuick = await text();
 await drag(dbHead, { x: userHead.left - 10, y: userHead.y });
-await waitRender();
-check("a quick drag on a participant does not reorder it", (await text()) === beforeQuick);
-await holdDrag(dbHead, { x: userHead.left - 10, y: userHead.y });
 await waitRender();
 const seqText = await text();
 check("drag participant reorders declarations", seqText.indexOf("database DB") < seqText.indexOf("actor 利用者"));
@@ -598,11 +591,11 @@ check("double-click renames the group", /^box "サーバ側" #EEF4FF$/m.test(awa
 
 const headOf = (t) => centerOf(".preview-paper g.participant-head", t);
 const inv = await headOf("在庫DB");
-await holdDrag(await headOf("画面"), { x: inv.x - 2, y: inv.y });
+await drag(await headOf("画面"), { x: inv.x - 2, y: inv.y });
 await waitRender();
 check("dragging a participant into the group moves its declaration inside", /box "サーバ側" #EEF4FF\n(  .*\n)*  boundary 画面\n(  .*\n)*end box/.test(await text()) && (await noError()));
 const paperS = await centerOf(".preview-paper", "");
-await holdDrag(await headOf("在庫DB"), { x: paperS.left + 4, y: (await headOf("顧客")).y });
+await drag(await headOf("在庫DB"), { x: paperS.left + 4, y: (await headOf("顧客")).y });
 await waitRender();
 check("dragging it outside the group takes it out", /^database 在庫DB$/m.test(await text()) && (await noError()));
 
