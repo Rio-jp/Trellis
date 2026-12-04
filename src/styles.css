@@ -2066,6 +2066,20 @@ code {
   opacity: 1;
 }
 
+/* grip on the top / bottom of an activation bar: drag up or down */
+.grab-handle.bar {
+  width: 22px;
+  height: 8px;
+  margin: -4px 0 0 -11px;
+  border-width: 1.5px;
+  border-radius: 4px;
+  cursor: ns-resize;
+}
+
+.grab-handle.bar:hover {
+  transform: scaleX(1.25);
+}
+
 /* ● on a class relation end: can be dropped on any class */
 .grab-handle.end {
   cursor: grab;

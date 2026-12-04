@@ -45,8 +45,8 @@ export interface Handle {
   x: number;
   y: number;
   title?: string;
-  /** "connect" handles start a new connection (crosshair) instead of moving an end. */
-  variant?: "end" | "connect";
+  /** "connect" handles start a new connection (crosshair) instead of moving an end; "bar" grips resize vertically. */
+  variant?: "end" | "connect" | "bar";
 }
 
 /** Grab handles shown on a hovered/selected item (e.g. both ends of a message). */
@@ -577,9 +577,10 @@ export function Preview(props: Props) {
     const map = mapRef.current;
     if (!map) return [];
     const out: Selection[] = [];
-    for (const els of map.byKey.values()) {
+    for (const [key, els] of map.byKey) {
       const sel = map.targets.get(els[0]);
-      if (!sel || sel.type === "member" || sel.type === "line") continue;
+      // Extra lists (e.g. `activation:<id>`) are not items of their own.
+      if (!sel || selectionKey(sel) !== key || sel.type === "member" || sel.type === "line") continue;
       const inside = els.some((el) => {
         const r = rectOf(el);
         return r.x >= rect.x && r.y >= rect.y && r.x + r.w <= rect.x + rect.w && r.y + r.h <= rect.y + rect.h;

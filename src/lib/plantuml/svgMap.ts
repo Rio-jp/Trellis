@@ -195,6 +195,7 @@ function mapSequence(svg: SVGSVGElement, model: SequenceModel, map: HitMap) {
   });
   if (lifelines.length === model.participants.length) {
     lifelines.forEach((g, i) => add(map, g, { type: "participant", id: model.participants[i].id }));
+    mapActivations(svg, model, map, lifelines);
   }
 
   const matches = (id: string, v: string) => {
@@ -221,6 +222,41 @@ function mapSequence(svg: SVGSVGElement, model: SequenceModel, map: HitMap) {
     if (idx < 0) break;
     add(map, g, { type: "message", line: model.messages[idx].line });
     ptr = idx + 1;
+  }
+}
+
+/**
+ * Activation bars: unnamed <g><title/><rect/></g>, drawn twice (below and above the
+ * lifelines). The title is the sanitized display name, so a bar belongs to the
+ * nearest lifeline instead. Each bar maps to its participant, and
+ * `activation:<id>` lists every bar of a participant once, top to bottom.
+ */
+function mapActivations(svg: SVGSVGElement, model: SequenceModel, map: HitMap, lifelines: Element[]) {
+  const xs = lifelines.map((g) => Number(g.querySelector("line")?.getAttribute("x1")));
+  const bars = new Map<string, Map<string, { el: Element; x: number; y: number }>>();
+  svg.querySelectorAll("g").forEach((g) => {
+    if (g.getAttribute("class") || g.children.length !== 2 || g.firstElementChild?.tagName.toLowerCase() !== "title") return;
+    const rect = g.children[1];
+    if (rect.tagName.toLowerCase() !== "rect" || rect.getAttribute("fill-opacity") !== null) return;
+    const x = Number(rect.getAttribute("x"));
+    const y = Number(rect.getAttribute("y"));
+    const cx = x + Number(rect.getAttribute("width")) / 2;
+    let best = 0;
+    xs.forEach((lx, i) => {
+      if (Math.abs(lx - cx) < Math.abs(xs[best] - cx)) best = i;
+    });
+    const id = model.participants[best].id;
+    // Hit target only: a bar is not part of the participant's outline (marquee, highlight).
+    map.targets.set(g, { type: "participant", id });
+    if (!bars.has(id)) bars.set(id, new Map());
+    // The copy drawn last (on top) is the one under the pointer.
+    bars.get(id)!.set(`${x}|${y}`, { el: g, x, y });
+  });
+  for (const [id, list] of bars) {
+    map.byKey.set(
+      `activation:${id}`,
+      [...list.values()].sort((a, b) => a.y - b.y || a.x - b.x).map((b) => b.el),
+    );
   }
 }
 

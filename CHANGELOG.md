@@ -5,6 +5,14 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.4.2] - 2026-12-04
+
+### Improved
+
+- Sequence diagrams: drag the grips at the top and bottom of an activation bar to change where it starts and ends (it snaps to a message)
+- Right-click a lifeline to start an activation bar there, and right-click a bar to end it at that height or remove it
+- Selecting or hovering a participant shows the grips on its bars
+
 ## [0.4.1] - 2026-12-02
 
 ### Improved
