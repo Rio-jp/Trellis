@@ -55,6 +55,7 @@ import {
   type FragmentKind,
 } from "../lib/plantuml/sequenceEdits";
 import { boxOf, type SequenceModel } from "../lib/plantuml/sequenceModel";
+import { activationSpans, addActivation, canAddActivation, canMoveEdge, edgeRange, moveActivationEdge, removeActivation, type ActivationSpan } from "../lib/plantuml/activations";
 import { addBox, addParticipantToBox, boxAt, moveToBox, updateBox, wrapInBox } from "../lib/plantuml/boxEdits";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { selKey, useApp } from "../store";
@@ -69,6 +70,8 @@ interface Helpers {
   rename: (sel: Selection) => void;
   /** Sequence diagrams: height (slot) of the right-click, used to place notes. */
   noteSlot?: MessageSlot;
+  /** Sequence diagrams: right-click on a lifeline / bar: the message it is level with and the bar under it. */
+  activation?: { at: number; span?: ActivationSpan };
 }
 
 /** Copy / duplicate of the clicked item(s). */
@@ -233,6 +236,7 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
         ...(others.length ? [{ kind: "header", label: t("menu.sendMessage") } as MenuEntry] : []),
         ...others.map((q) => item(`→ ${q.display}`, () => commit(addMessage(sm, p.id, q.id)))),
         item(t("menu.toSelf"), () => commit(addMessage(sm, p.id, p.id))),
+        ...(helpers.activation ? activationEntries(sm, info.lines, p.id, helpers.activation) : []),
         { kind: "swatches", label: t("menu.color"), onPick: (c) => commit(colorMany(model, [sel], c)) },
         sep,
         ...clipEntries(info, [sel]),
@@ -333,6 +337,22 @@ export function buildDiagramMenu(info: DiagramInfo, type: DiagramType, sel: Sele
       return [item(t("menu.editLine"), () => helpers.rename(sel), { icon: <Pencil size={14} />, hint: "F2" }), ...showInCode(sel), sep, del(sel)];
   }
   return [del(sel)];
+}
+
+/** Sequence: bar actions of a right-click on a lifeline / bar (start one here, end it here, remove it). */
+function activationEntries(model: SequenceModel, lines: string[], id: string, act: NonNullable<Helpers["activation"]>): MenuEntry[] {
+  const spans = activationSpans(model, lines);
+  if (!spans) return [];
+  const header: MenuEntry = { kind: "header", label: t("insp.activation") };
+  const span = act.span;
+  if (!span) return canAddActivation(model, lines, id, act.at) ? [header, item(t("menu.startActivation"), () => commit(addActivation(model, lines, id, act.at)))] : [];
+  const range = edgeRange(model, spans, span, "end");
+  const entries: MenuEntry[] = [];
+  if (canMoveEdge(span, "end") && act.at >= range.min && act.at <= range.max && span.end?.at !== act.at) {
+    entries.push(item(t("menu.endActivationHere"), () => commit(moveActivationEdge(model, lines, span, "end", act.at))));
+  }
+  if (!span.end || canMoveEdge(span, "end")) entries.push(item(t("menu.removeActivation"), () => commit(removeActivation(model, lines, span))));
+  return entries.length ? [header, ...entries] : [];
 }
 
 /** Sequence: wrap a participant in a new group (box), move it to another group, take it out. */

@@ -21,7 +21,7 @@ import { selKey, useApp } from "../store";
 import { t, useT } from "../lib/i18n";
 import { Preview, type CanvasRect, type ConnectSpec, type DragSpec, type Hit, type PreviewCtx } from "./Preview";
 import { classHandles } from "./classInteractions";
-import { messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove, sequenceMessagesPreview } from "./sequenceInteractions";
+import { activationAt, messageSlotAt, sequenceConnect, sequenceHandles, sequenceMessageDrag, sequenceMessagesMove, sequenceMessagesPreview } from "./sequenceInteractions";
 
 export { commit };
 
@@ -578,7 +578,12 @@ export function DiagramView({ info }: { info: DiagramInfo }) {
       if (hit && !cur.some((m) => selKey(m) === selKey(hit.sel))) select(hit.sel);
       if (!hit && cur.length) select(null);
       const noteSlot = info.model?.type === "sequence" ? messageSlotAt(info.model, ctx, point.y) : undefined;
-      const entries = buildDiagramMenu(info, paletteTypeFor(info, paletteChoice), hit?.sel ?? null, { rename: renameSel, noteSlot });
+      // Right-click on a lifeline / bar (not the head or foot box): where a bar could start or end.
+      const activation =
+        info.model?.type === "sequence" && hit?.sel.type === "participant" && !hit.el.closest("g.participant-head, g.participant-tail")
+          ? activationAt(info.model, info.lines, ctx, hit.sel.id, point.y)
+          : undefined;
+      const entries = buildDiagramMenu(info, paletteTypeFor(info, paletteChoice), hit?.sel ?? null, { rename: renameSel, noteSlot, activation });
       setMenu({ x, y, entries });
     },
     [visual, info, paletteChoice, select, renameSel],

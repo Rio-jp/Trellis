@@ -4,14 +4,17 @@
  *  - moving a message previews it as a provisional arrow between its participants,
  *  - the ends of a message carry ● handles that re-attach it to another participant,
  *  - hovering a lifeline shows a connection point at the pointer's height: drag it to
- *    another lifeline to add a message at that height (no palette tool needed).
+ *    another lifeline to add a message at that height (no palette tool needed),
+ *  - the top and bottom of an activation bar carry grips: drag them up or down to make
+ *    the bar start / end at another message.
  */
 import { t } from "../lib/i18n";
 import { commit, commitAndLabel } from "../lib/actions";
 import type { Selection } from "../lib/plantuml/lineEdits";
+import { activationSpans, canMoveEdge, edgeRange, moveActivationEdge, type ActivationSpan } from "../lib/plantuml/activations";
 import { addMessageAt, moveMessagesToSlot, moveMessageToSlot, slotFromY, updateMessage, type MessageSlot } from "../lib/plantuml/sequenceEdits";
 import type { Message, SequenceModel } from "../lib/plantuml/sequenceModel";
-import type { ConnectSpec, DragSpec, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
+import type { CanvasRect, ConnectSpec, DragSpec, DropIndicator, Handle, HandleSpec, PreviewCtx } from "./Preview";
 
 interface ArrowGeom {
   fromX: number;
@@ -185,13 +188,43 @@ export function sequenceMessagesMove(model: SequenceModel, lines: string[], mess
   return moveMessagesToSlot(model, lines, moving, slotFromY(ys, p.y));
 }
 
-/** ● handles on both ends of a message (drag sideways to re-attach) and connection points on participants. */
+/** Activation bars of a participant paired with where they are drawn (null when they can't be paired). */
+function barsOf(ctx: PreviewCtx, spans: ActivationSpan[], id: string): Array<{ span: ActivationSpan; rect: CanvasRect }> | null {
+  const own = spans.filter((s) => s.participant === id);
+  const rects = ctx.rectsOf(`activation:${id}`);
+  if (!own.length || rects.length !== own.length) return null;
+  return own.map((span, i) => ({ span, rect: rects[i] }));
+}
+
+/** ● handles on both ends of a message (drag sideways to re-attach), connection points on participants and grips on activation bars. */
 export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSpec {
   const special = (id: string) => id === "[" || id === "]" || id === "?";
   const find = (s: Selection) => (s.type === "message" ? model.messages.find((x) => x.line === s.line && x.kind === "message") : undefined);
   const participantOf = (s: Selection) => (s.type === "participant" ? model.participants.find((p) => p.id === s.id) : undefined);
   /** The point's id carries the height it was grabbed at (`msg@240`). */
   const heightOf = (handle: string) => Number(handle.slice(4));
+  let spanCache: ActivationSpan[] | null | undefined;
+  const spans = () => (spanCache === undefined ? (spanCache = activationSpans(model, lines)) : spanCache) ?? [];
+  /** Grip ids: `bar:<participant bar index>:start|end`. */
+  const barHandle = (s: Selection, handle: string, ctx: PreviewCtx) => {
+    const part = participantOf(s);
+    const m = /^bar:(\d+):(start|end)$/.exec(handle);
+    if (!part || !m) return null;
+    const bar = barsOf(ctx, spans(), part.id)?.[Number(m[1])];
+    return bar ? { ...bar, edge: m[2] as "start" | "end" } : null;
+  };
+  /** Message a dragged bar edge snaps to (nearest arrow within the allowed range). */
+  const snap = (bar: NonNullable<ReturnType<typeof barHandle>>, y: number, ctx: PreviewCtx) => {
+    const range = edgeRange(model, spans(), bar.span, bar.edge);
+    let best: { at: number; y: number } | null = null;
+    for (let i = range.min; i <= range.max; i++) {
+      const g = arrowGeom(ctx, model.messages[i]);
+      if (!g) continue;
+      const gy = bar.edge === "start" ? g.y1 : g.y2;
+      if (!best || Math.abs(gy - y) < Math.abs(best.y - y)) best = { at: i, y: gy };
+    }
+    return best;
+  };
   /** New message from `from` at height y, dropped at p: to the nearest lifeline. */
   const newMessage = (from: string, y: number, p: { x: number; y: number }, ctx: PreviewCtx) => {
     const x1 = lifelineX(ctx, from);
@@ -206,15 +239,24 @@ export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSp
     handlesFor: (s, ctx): Handle[] => {
       const part = participantOf(s);
       if (part) {
-        // Only on the dashed lifeline (not the head / foot boxes), at the pointer's height.
+        // Grips on the top and bottom of each activation bar (also while the participant is selected).
+        const grips: Handle[] = [];
+        (barsOf(ctx, spans(), part.id) ?? []).forEach(({ span, rect }, i) => {
+          const x = rect.x + rect.w / 2;
+          if (canMoveEdge(span, "start")) grips.push({ id: `bar:${i}:start`, x, y: rect.y, title: t("handle.activationStart"), variant: "bar" });
+          if (canMoveEdge(span, "end")) grips.push({ id: `bar:${i}:end`, x, y: rect.y + rect.h, title: t("handle.activationEnd"), variant: "bar" });
+        });
+        // Connection point only on the dashed lifeline (not the head / foot boxes), at the pointer's height.
         const p = ctx.pointer;
         const el = ctx.under?.el;
-        if (!p || !el || el.closest("g.participant-head, g.participant-tail")) return [];
+        if (!p || !el || el.closest("g.participant-head, g.participant-tail")) return grips;
         const life = [...ctx.rectsOf(`participant:${part.id}`)].sort((a, b) => b.h - a.h)[0];
         const x = lifelineX(ctx, part.id);
-        if (!life || x === null) return [];
+        if (!life || x === null) return grips;
         const y = Math.round(Math.min(Math.max(p.y, life.y), life.y + life.h));
-        return [{ id: `msg@${y}`, x, y, title: t("handle.newMessage"), variant: "connect" }];
+        // Near a grip, the grip wins (both would sit on the same spot).
+        if (grips.some((g) => Math.abs(g.y - y) < 9)) return grips;
+        return [...grips, { id: `msg@${y}`, x, y, title: t("handle.newMessage"), variant: "connect" }];
       }
       const m = find(s);
       if (!m || special(m.from) || special(m.to)) return [];
@@ -226,6 +268,14 @@ export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSp
       ];
     },
     preview: (s, handle, p, ctx) => {
+      const bar = barHandle(s, handle, ctx);
+      if (bar) {
+        const to = snap(bar, p.y, ctx);
+        if (!to) return null;
+        const top = bar.edge === "start" ? to.y : bar.rect.y;
+        const bottom = bar.edge === "end" ? to.y : bar.rect.y + bar.rect.h;
+        return { kind: "box", x: bar.rect.x - 2, y: Math.min(top, bottom), w: bar.rect.w + 4, h: Math.max(Math.abs(bottom - top), 4) };
+      }
       const part = participantOf(s);
       if (part) {
         const n = newMessage(part.id, heightOf(handle), p, ctx);
@@ -242,6 +292,13 @@ export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSp
       return provisional(model, from, to, fromX, toX, g.self ? g.y1 : g.y1, m.arrow, `${displayOf(model, from)} → ${displayOf(model, to)}`);
     },
     drop: (s, handle, p, ctx) => {
+      const bar = barHandle(s, handle, ctx);
+      if (bar) {
+        const to = snap(bar, p.y, ctx);
+        const r = to && moveActivationEdge(model, lines, bar.span, bar.edge, to.at);
+        if (r?.edits.length) commit(r);
+        return;
+      }
       const part = participantOf(s);
       if (part) {
         const n = newMessage(part.id, heightOf(handle), p, ctx);
@@ -255,6 +312,20 @@ export function sequenceHandles(model: SequenceModel, lines: string[]): HandleSp
       if ((handle === "from" ? m.from : m.to) !== target.id) commit(updateMessage(m, patch));
     },
   };
+}
+
+/**
+ * Where a right-click on a lifeline at canvas height y lands: the message it is drawn at
+ * (the last arrow at or above y, 0 above all of them) and the activation bar containing y, if any.
+ */
+export function activationAt(model: SequenceModel, lines: string[], ctx: PreviewCtx, participantId: string, y: number): { at: number; span?: ActivationSpan } {
+  let at = 0;
+  model.messages.forEach((m, i) => {
+    const g = arrowGeom(ctx, m);
+    if (g && (g.y1 + g.y2) / 2 <= y) at = i;
+  });
+  const bar = barsOf(ctx, activationSpans(model, lines) ?? [], participantId)?.find((b) => y >= b.rect.y && y <= b.rect.y + b.rect.h);
+  return { at, span: bar?.span };
 }
 
 /** Slot among all messages at canvas height y (e.g. where the user right-clicked). */

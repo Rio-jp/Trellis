@@ -76,6 +76,7 @@ import { ColorField, CommitInput, Field, Select, Toggle } from "./ui";
 import { ActivationGlyph, BorderGlyph, MessageGlyph, RelationGlyph, ShapeGlyph } from "./glyphs";
 import { ChoiceGrid, DirectionPad, FieldGroup, Section } from "./pickers";
 import { STYLE_OPTIONS, readStyle, writeStyle } from "../lib/plantuml/style";
+import { usedAfter } from "../lib/plantuml/activations";
 
 /** Focus the name field only right after the element was added. */
 function usePendingFocus(key: string) {
@@ -645,9 +646,7 @@ function MessagePanel({ model, msg, info }: { model: SequenceModel; msg: Message
   const arrowOptions = MESSAGE_STYLES.map((s) => ({ value: s.arrow, label: s.label, title: t(`messageStyle.${s.style}.desc`), glyph: <MessageGlyph arrow={s.arrow} /> }));
   const name = (id: string) => (id === "[" || id === "]" ? t("insp.outside") : model.participants.find((p) => p.id === id)?.display ?? id);
   // PlantUML rejects a destroyed participant that is still used further down (messages, activate ...).
-  const usedLater =
-    model.messages.some((x) => x.line > msg.line && (x.from === msg.to || x.to === msg.to)) ||
-    info.lines.slice(msg.line + 1).some((l) => /^\s*(activate|deactivate|destroy)\s+(\S+)/i.exec(l)?.[2]?.replace(/"/g, "") === msg.to);
+  const usedLater = usedAfter(model, info.lines, msg);
   if (msg.kind === "return") {
     return (
       <>
@@ -821,6 +820,7 @@ function Overview({ info }: { info: DiagramInfo }) {
             <li>{t("insp.tipVisual3")}</li>
             <li>{t("insp.tipVisual4")}</li>
             <li>{t("insp.tipVisual5")}</li>
+            {m?.type === "sequence" && <li>{t("insp.tipActivation")}</li>}
           </>
         ) : (
           <>

@@ -866,6 +866,55 @@ check(
   check("and shown again", !/hide footbox/.test(await text()));
 }
 
+// Activation bars: grips on the top / bottom change where a bar starts or ends; a lifeline's menu can add or remove one.
+await openSample("シーケンス図");
+{
+  await page.keyboard.press("Escape");
+  const bar = await state(() => {
+    const bars = [...document.querySelectorAll(".preview-paper g")].filter((g) => !g.getAttribute("class") && g.children.length === 2 && g.firstElementChild?.tagName.toLowerCase() === "title");
+    const r = bars[bars.length - 1].getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.mouse.move(bar.x, bar.y);
+  await new Promise((r) => setTimeout(r, 150));
+  const grips = await page.$$eval(".grab-handle.bar", (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+  check("hovering an activation bar shows grips on its top and bottom", grips.length === 2 && grips[0].y < grips[1].y, JSON.stringify(grips));
+  if (grips.length === 2) await drag(grips[1], { x: grips[1].x, y: await msgY("会員情報") });
+  await waitRender();
+  const shortened = await text();
+  check("dragging the bottom grip ends the bar at that message", /DB --> Web : 会員情報\ndeactivate Web\nalt/.test(shortened) && !/end\ndeactivate Web/.test(shortened) && (await noError()), shortened.replace(/\n/g, " | "));
+  // Bars are added from the lifeline's menu, not from a message's.
+  const m = await msgAt("会員を検索");
+  await page.mouse.click(m.x, m.y, { button: "right" });
+  await page.waitForSelector(".context-menu", { timeout: 3000 }).catch(() => {});
+  const msgItems = await page.$$eval(".context-menu .menu-item", (els) => els.map((e) => e.textContent ?? ""));
+  check("a message's context menu has no activation bar choices", msgItems.length > 0 && !msgItems.some((x) => x.includes("帯") || x.includes("実行中")), msgItems.join(" | "));
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  // Right-click DB's lifeline just below 会員情報 (between messages).
+  const lifeY = (await msgY("会員情報")) + 8;
+  await page.mouse.click(await lifeX("DB"), lifeY, { button: "right" });
+  await page.waitForSelector(".context-menu", { timeout: 3000 }).catch(() => {});
+  const lifeItems = await page.$$eval(".context-menu .menu-item", (els) => els.map((e) => e.textContent ?? ""));
+  const start = lifeItems.findIndex((x) => x.includes("ここから帯を開始"));
+  check("a lifeline's context menu offers to start a bar here", start >= 0, lifeItems.join(" | "));
+  if (start >= 0) await (await page.$$(".context-menu .menu-item"))[start].click();
+  await waitRender();
+  const started = await text();
+  check("choosing it adds a bar on that participant", /DB --> Web : 会員情報\ndeactivate Web\nactivate DB\n/.test(started) && /\n\s*deactivate DB\n/.test(started) && (await noError()), started.replace(/\n/g, " | "));
+  // Right-click Web's bar: remove it.
+  const barY = ((await msgY("ログイン")) + (await msgY("会員を検索"))) / 2;
+  await page.mouse.click(await lifeX("Webアプリ"), barY, { button: "right" });
+  await page.waitForSelector(".context-menu", { timeout: 3000 }).catch(() => {});
+  const barItems = await page.$$eval(".context-menu .menu-item", (els) => els.map((e) => e.textContent ?? ""));
+  const rm = barItems.findIndex((x) => x.includes("この帯を削除"));
+  check("a bar's context menu offers to remove it", rm >= 0, barItems.join(" | "));
+  if (rm >= 0) await (await page.$$(".context-menu .menu-item"))[rm].click();
+  await waitRender();
+  const removed = await text();
+  check("removing a bar deletes its activate / deactivate lines", !/(de)?activate Web/.test(removed) && /activate DB/.test(removed) && (await noError()), removed.replace(/\n/g, " | "));
+}
+
 // Configuration diagram: drop a database into a frame.
 await openSample("システム構成図");
 await drag(await paletteCenter("データベース"), await centerOf(".preview-paper g.cluster text", "データセンター"), 16);
