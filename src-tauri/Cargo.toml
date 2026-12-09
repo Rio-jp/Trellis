@@ -1,6 +1,6 @@
 [package]
 name = "trellis"
-version = "0.4.2"
+version = "0.4.3"
 description = "A desktop editor for building PlantUML diagrams with clicks and drags"
 edition = "2021"
 license = "MIT"

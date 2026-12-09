@@ -5,6 +5,14 @@
 Each version's section is shown as-is in the GitHub release notes and in the app's "update available" dialog (when the app is in English).
 Always write the same version in both this file and [CHANGELOG.ja.md](CHANGELOG.ja.md). See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog) for the rules.
 
+## [0.4.3] - 2026-12-09
+
+### Fixed
+
+- Editing the text of a note written without a target (such as `note bottom : …`) no longer adds `of` and breaks the diagram
+- Parts added from the palette or the Insert menu in use case, component, state, activity and other diagrams no longer insert empty lines that fail to render (they now come with placeholder text)
+- The Note item is only offered in diagrams that support it, and activity diagrams get a floating note
+
 ## [0.4.2] - 2026-12-04
 
 ### Improved

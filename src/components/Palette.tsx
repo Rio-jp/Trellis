@@ -9,7 +9,7 @@ import type { ClassModel } from "../lib/plantuml/classModel";
 import { DIAGRAM_LABELS, type DiagramType } from "../lib/plantuml/detect";
 import { addParticipant, FRAGMENT_DEFAULT_LABEL, fragmentSkeleton, insertStatement, MESSAGE_STYLES, wrapMessages, type FragmentKind } from "../lib/plantuml/sequenceEdits";
 import { PARTICIPANT_KINDS, PARTICIPANT_LABELS, type SequenceModel } from "../lib/plantuml/sequenceModel";
-import { snippetsFor } from "../lib/plantuml/snippets";
+import { snippetLines, snippetsFor } from "../lib/plantuml/snippets";
 import type { DiagramInfo } from "../lib/useDiagram";
 import { useApp, type PlaceItem, type Tool } from "../store";
 import { MessageGlyph, RelationGlyph, ShapeGlyph } from "./glyphs";
@@ -149,7 +149,7 @@ function buildItems(info: DiagramInfo, type: DiagramType): Item[] {
         section: s.common ? t("palette.section.common") : t("palette.section.elements"),
         glyph: text("+"),
         keywords: s.text,
-        run: () => insertLines(info, s.text.replace("$0", "").split("\n")),
+        run: () => insertLines(info, snippetLines(s)),
       });
     }
     return items;

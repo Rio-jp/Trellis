@@ -20,7 +20,7 @@ import { editorRedo, editorUndo, insertAtCursor, applyEdit } from "../lib/editor
 import { copyImage, exportPng, exportSvg, openFile, openPath, saveFile } from "../lib/fileOps";
 import { blockInsertLine } from "../lib/plantuml/blocks";
 import { DIAGRAM_LABELS } from "../lib/plantuml/detect";
-import { snippetsFor } from "../lib/plantuml/snippets";
+import { snippetLines, snippetsFor, type Snippet } from "../lib/plantuml/snippets";
 import { paletteTypeFor } from "../lib/actions";
 import { useT } from "../lib/i18n";
 import type { DiagramInfo } from "../lib/useDiagram";
@@ -46,12 +46,12 @@ export function TopBar({ info }: { info: DiagramInfo }) {
   const hasSvg = useApp((s) => !!s.render.svg);
   const paletteChoice = useApp((s) => s.paletteType);
 
-  const insert = (text: string) => {
+  const insert = (s: Snippet) => {
     if (mode === "code" || mode === "split") {
-      insertAtCursor(text);
+      insertAtCursor(s.text);
     } else {
       const line = blockInsertLine(info.block, info.lines);
-      applyEdit({ edits: [{ kind: "insert", before: line, lines: text.replace("$0", "").split("\n") }], select: { type: "line", line } });
+      applyEdit({ edits: [{ kind: "insert", before: line, lines: snippetLines(s) }], select: { type: "line", line } });
     }
   };
 
@@ -111,7 +111,7 @@ export function TopBar({ info }: { info: DiagramInfo }) {
               <span className="icon-btn-label">{t("top.insert")}</span>
             </>
           }
-          items={snippetsFor(paletteTypeFor(info, paletteChoice)).map((s) => ({ label: s.label, hint: s.text.split("\n")[0].replace("$0", "…"), onSelect: () => insert(s.text) }))}
+          items={snippetsFor(paletteTypeFor(info, paletteChoice)).map((s) => ({ label: s.label, hint: s.text.split("\n")[0].replace("$0", "…"), onSelect: () => insert(s) }))}
         />
       </div>
 

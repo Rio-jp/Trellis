@@ -100,4 +100,17 @@ describe("sequence notes stay where they belong", () => {
     expect(applyLineEditsToText(out, updateNote(msgNote, { text: "説明" }, { sequence: true }).edits)).toContain("A -> B : hi\nnote right : 説明");
     expect(applyLineEditsToText(out, updateNote(msgNote, { position: "left" }, { sequence: true }).edits)).toContain("note left : メモ");
   });
+
+  it("keeps targetless notes targetless when the text is edited", () => {
+    const edit = (src: string, text: string) => {
+      const note = parseNotes(src.split("\n"), findBlocks(src)[0])[0];
+      return applyLineEditsToText(src, updateNote(note, { text }, { sequence: true }).edits);
+    };
+    const wrap = (line: string) => `@startuml\nA -> B : hi\n${line}\n@enduml`;
+    expect(edit(wrap("note bottom : いい"), "変更")).toContain("hi\nnote bottom : 変更\n@enduml");
+    expect(edit(wrap("note top : x"), "変更")).toContain("hi\nnote top : 変更\n@enduml");
+    expect(edit(wrap("note right : x"), "変更")).toContain("hi\nnote right : 変更\n@enduml");
+    expect(edit(wrap("note bottom : x"), "一\n二")).toContain("hi\nnote bottom\n  一\n  二\nend note\n@enduml");
+    expect(edit(wrap("note right of A : x"), "変更")).toContain("hi\nnote right of A : 変更\n@enduml");
+  });
 });
