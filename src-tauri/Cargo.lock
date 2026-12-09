@@ -4237,7 +4237,7 @@ dependencies = [
 
 [[package]]
 name = "trellis"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "base64 0.23.1",
  "serde",

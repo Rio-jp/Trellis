@@ -100,13 +100,14 @@ export function formatNote(n: Pick<Note, "position" | "target" | "alias" | "text
     return multiline ? [`${ind}note as ${alias}${color}`, ...body, `${ind}end note`] : [`${ind}note "${n.text.replace(/"/g, "'")}" as ${alias}${color}`];
   }
   const kw = n.keyword || "note";
-  // `note right` without a target attaches the note to the preceding message (sequence diagrams).
+  // A note without a target (`note right`, `note bottom`, `note over`, ...) attaches to the
+  // preceding element/message, so neither " of" nor a target is written.
   const head =
     n.position === "link"
       ? `${kw} on link`
       : n.position === "across"
         ? `${kw} across`
-        : !n.target && (n.position === "left" || n.position === "right")
+        : !n.target && (n.position === "left" || n.position === "right" || n.position === "top" || n.position === "bottom" || n.position === "over")
           ? `${kw} ${n.position}`
           : `${kw} ${n.position}${n.position === "over" ? "" : " of"} ${n.target}`;
   return multiline ? [`${ind}${head}${color}`, ...body, `${ind}end note`] : [`${ind}${head}${color} : ${escapeText(n.text)}`];
